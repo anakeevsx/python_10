@@ -1,0 +1,101 @@
+"""Text-to-speech backends with an on-disk cache.
+
+Backend is chosen by the YT_TTS environment variable:
+  auto        (default) ElevenLabs if ELEVENLABS_API_KEY is set, else edge, else espeak
+  elevenlabs  high quality, paid, needs ELEVENLABS_API_KEY
+  edge        free Microsoft neural voices (needs internet)
+  espeak      offline robotic voice, good for drafts only
+  silent      no voice, just timing (about 15 characters per second)
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import subprocess
+import urllib.request
+from pathlib import Path
+
+CACHE_DIR = Path(__file__).resolve().parent.parent / ".cache" / "tts"
+
+EDGE_VOICE = os.environ.get("YT_EDGE_VOICE", "en-US-AndrewNeural")
+ELEVEN_VOICE = os.environ.get("YT_ELEVEN_VOICE", "pNInz6obpgDQGcFmaJgB")  # "Adam"
+ELEVEN_MODEL = os.environ.get("YT_ELEVEN_MODEL", "eleven_multilingual_v2")
+ESPEAK_VOICE = os.environ.get("YT_ESPEAK_VOICE", "en-us")
+
+
+def audio_duration(path: Path) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=nw=1:nk=1", str(path)],
+        capture_output=True, text=True, check=True,
+    )
+    return float(out.stdout.strip())
+
+
+def _edge(text: str, out: Path) -> None:
+    import edge_tts
+
+    async def run():
+        proxy = os.environ.get("HTTPS_PROXY") or None
+        await edge_tts.Communicate(text, EDGE_VOICE, proxy=proxy).save(str(out))
+
+    asyncio.run(run())
+
+
+def _elevenlabs(text: str, out: Path) -> None:
+    key = os.environ["ELEVENLABS_API_KEY"]
+    req = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVEN_VOICE}",
+        data=json.dumps({"text": text, "model_id": ELEVEN_MODEL}).encode(),
+        headers={"xi-api-key": key, "Content-Type": "application/json",
+                 "Accept": "audio/mpeg"},
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        out.write_bytes(resp.read())
+
+
+def _espeak(text: str, out: Path) -> None:
+    wav = out.with_suffix(".wav")
+    subprocess.run(["espeak-ng", "-v", ESPEAK_VOICE, "-s", "165", "-w", str(wav), text],
+                   check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), str(out)], check=True)
+    wav.unlink()
+
+
+def _silent(text: str, out: Path) -> None:
+    seconds = max(1.0, len(text) / 15)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "anullsrc=r=44100:cl=mono", "-t", f"{seconds:.2f}", str(out)], check=True)
+
+
+BACKENDS = {"elevenlabs": _elevenlabs, "edge": _edge, "espeak": _espeak, "silent": _silent}
+
+
+def _order() -> list[str]:
+    choice = os.environ.get("YT_TTS", "auto").lower()
+    if choice != "auto":
+        return [choice]
+    order = ["elevenlabs"] if os.environ.get("ELEVENLABS_API_KEY") else []
+    return order + ["edge", "espeak", "silent"]
+
+
+def synthesize(text: str) -> tuple[Path, float]:
+    """Return (mp3 path, duration in seconds) for the text, using the cache."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    errors = []
+    for name in _order():
+        voice = {"edge": EDGE_VOICE, "elevenlabs": ELEVEN_VOICE, "espeak": ESPEAK_VOICE}.get(name, "")
+        digest = hashlib.sha1(f"{name}|{voice}|{text}".encode()).hexdigest()[:16]
+        out = CACHE_DIR / f"{name}-{digest}.mp3"
+        if not out.exists() or out.stat().st_size == 0:
+            try:
+                BACKENDS[name](text, out)
+            except Exception as exc:  # fall through to the next backend
+                out.unlink(missing_ok=True)
+                errors.append(f"{name}: {exc.__class__.__name__}: {exc}")
+                print(f"[tts] {name} failed ({exc.__class__.__name__}), trying next backend")
+                continue
+        return out, audio_duration(out)
+    raise RuntimeError("All TTS backends failed:\n" + "\n".join(errors))
