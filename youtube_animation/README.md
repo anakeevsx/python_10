@@ -27,9 +27,10 @@ python render.py episodes/example_how_internet_works.py HowInternetWorks --previ
 python render.py episodes/example_how_internet_works.py HowInternetWorks            # финал 1080p 60fps
 python render.py episodes/example_how_internet_works.py HowInternetWorks --shorts   # вертикально 9:16
 python render.py ... --music music/track.mp3   # фоновая музыка, тише голоса на 20 дБ
+python render.py ... --burn-subs                # субтитры прямо в кадре (для Shorts)
 ```
 
-Результат появляется в `output/`: `<Scene>.mp4` и `<Scene>.srt`. Субтитры загружай в YouTube Studio → Субтитры → Загрузить файл.
+Громкость автоматически выравнивается до −14 LUFS (норма YouTube). Результат появляется в `output/`: `<Scene>.mp4` и `<Scene>.srt`. Субтитры загружай в YouTube Studio → Субтитры → Загрузить файл.
 
 ## Озвучка
 
@@ -63,7 +64,9 @@ class MyVideo(VoiceoverScene):
 
 Каждый блок `voiceover` озвучивает текст, анимации внутри идут под голос, и сцена ждёт конца фразы. Субтитры собираются автоматически.
 
-Цвета и шрифты канала задаются в `yt/style.py`.
+Цвета и шрифты канала задаются в `yt/style.py`. Фон без авторских прав: `self.add_ambience("rain")` в конце `construct()` добавляет шум дождя.
+
+Вертикальные ролики (`--shorts`): кадр 4.5 × 8 единиц Manim. Пример истории: `episodes/the_empty_seat.py`.
 
 ## Структура
 

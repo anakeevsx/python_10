@@ -7,13 +7,13 @@ from pathlib import Path
 MAX_CHARS = 42  # YouTube-friendly line length
 
 
-def _chunks(text: str) -> list[str]:
+def _chunks(text: str, max_chars: int = MAX_CHARS) -> list[str]:
     sentences = re.split(r"(?<=[.!?])\s+", text.strip())
     out: list[str] = []
     for sentence in sentences:
         line = ""
         for word in sentence.split():
-            if line and len(line) + 1 + len(word) > MAX_CHARS:
+            if line and len(line) + 1 + len(word) > max_chars:
                 out.append(line)
                 line = word
             else:
@@ -23,9 +23,10 @@ def _chunks(text: str) -> list[str]:
     return out
 
 
-def cues_for(text: str, start: float, duration: float) -> list[tuple[float, float, str]]:
+def cues_for(text: str, start: float, duration: float,
+             max_chars: int = MAX_CHARS) -> list[tuple[float, float, str]]:
     """Spread the chunks over the clip, proportionally to their length."""
-    chunks = _chunks(text)
+    chunks = _chunks(text, max_chars)
     total = sum(len(c) for c in chunks) or 1
     cues, t = [], start
     for chunk in chunks:

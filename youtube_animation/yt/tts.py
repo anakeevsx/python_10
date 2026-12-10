@@ -70,6 +70,19 @@ def _silent(text: str, out: Path) -> None:
                     "anullsrc=r=44100:cl=mono", "-t", f"{seconds:.2f}", str(out)], check=True)
 
 
+def _with_retries(fn, text: str, out: Path, tries: int) -> None:
+    """The free edge voice drops connections now and then: retry before giving up,
+    so one video does not end up with two different voices."""
+    import time
+    for attempt in range(tries):
+        try:
+            return fn(text, out)
+        except Exception:
+            if attempt == tries - 1:
+                raise
+            time.sleep(1.5 * (attempt + 1))
+
+
 BACKENDS = {"elevenlabs": _elevenlabs, "edge": _edge, "espeak": _espeak, "silent": _silent}
 
 
@@ -91,7 +104,7 @@ def synthesize(text: str) -> tuple[Path, float]:
         out = CACHE_DIR / f"{name}-{digest}.mp3"
         if not out.exists() or out.stat().st_size == 0:
             try:
-                BACKENDS[name](text, out)
+                _with_retries(BACKENDS[name], text, out, tries=4 if name == "edge" else 1)
             except Exception as exc:  # fall through to the next backend
                 out.unlink(missing_ok=True)
                 errors.append(f"{name}: {exc.__class__.__name__}: {exc}")
