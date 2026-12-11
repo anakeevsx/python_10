@@ -68,7 +68,11 @@ class VoiceoverScene(Scene):
     def sfx(self, kind: str, gain: float = -6, delay: float = 0.0):
         """Play a sound effect now (or `delay` seconds from now). kind="rev" is a V10 rev."""
         from .ambience import CACHE_DIR, sfx
-        if kind == "rev":
+        own = [Path(__file__).resolve().parent.parent / "sounds" / f"{kind}.{ext}" for ext in ("wav", "mp3")]
+        own = [p for p in own if p.exists()]
+        if own:                        # a user-provided sound overrides the generated one
+            path = own[0]
+        elif kind == "rev":
             from .music import engine_rev
             path = CACHE_DIR / "sfx-rev.wav"
             if not path.exists():
