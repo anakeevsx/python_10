@@ -46,13 +46,14 @@ class VoiceoverScene(Scene):
 
     @contextmanager
     def voiceover(self, text: str, pad: float = 0.25, voice: str | None = None,
-                  radio: bool = False):
+                  radio: bool = False, sub: str | None = None):
         """Play narration for `text`; animations inside the block run over it.
-        voice: another TTS voice (e.g. a character); radio: sound like a radio link."""
+        voice: another TTS voice (e.g. a character); radio: sound like a radio link.
+        sub: subtitle text when it should differ from what is spoken (e.g. "LFA" vs "L F A")."""
         path, duration = synthesize(text, voice=voice, radio=radio)
         clip = Clip(text=text, duration=duration, start=self.now)
         self.add_sound(str(path))
-        self._cues += cues_for(text, clip.start, duration, self.subtitle_chars)
+        self._cues += cues_for(sub or text, clip.start, duration, self.subtitle_chars)
         yield clip
         remaining = clip.start + duration + pad - self.now
         if remaining > 0:
@@ -65,9 +66,28 @@ class VoiceoverScene(Scene):
         self.add_sound(str(ambience(kind, length)), time_offset=-length, gain=gain)
 
     def sfx(self, kind: str, gain: float = -6, delay: float = 0.0):
-        """Play a sound effect now (or `delay` seconds from now)."""
-        from .ambience import sfx
-        self.add_sound(str(sfx(kind)), time_offset=delay, gain=gain)
+        """Play a sound effect now (or `delay` seconds from now). kind="rev" is a V10 rev."""
+        from .ambience import CACHE_DIR, sfx
+        if kind == "rev":
+            from .music import engine_rev
+            path = CACHE_DIR / "sfx-rev.wav"
+            if not path.exists():
+                engine_rev(path)
+        else:
+            path = sfx(kind)
+        self.add_sound(str(path), time_offset=delay, gain=gain)
+
+    def add_music(self, kind: str = "cinematic", gain: float = -18, **kw):
+        """Call at the very end of construct(): generated score under the whole video.
+        For "cinematic", drums=(start, end) in seconds sets the energetic part."""
+        from . import music
+        from .ambience import CACHE_DIR
+        length = self.now
+        key = "-".join(f"{k}{v}" for k, v in sorted(kw.items())).replace(" ", "")
+        path = CACHE_DIR / f"music-{kind}-{length:.1f}-{key}.wav"
+        if not path.exists():
+            getattr(music, kind)(length + 0.1, path, **kw)
+        self.add_sound(str(path), time_offset=-length, gain=gain)
 
     def tear_down(self):
         super().tear_down()

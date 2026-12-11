@@ -95,3 +95,80 @@ def synthwave(seconds: float, out: Path, bpm: int = 100, seed: int = 1,
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
     return out
+
+
+def _write(mix: np.ndarray, out: Path) -> Path:
+    mix = mix / max(1e-9, np.abs(mix).max()) * 0.85
+    pcm = (np.repeat(mix[:, None], 2, axis=1) * 32767).astype(np.int16)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.tobytes())
+    return out
+
+
+def cinematic(seconds: float, out: Path, bpm: int = 76, drums=(None, None), seed: int = 2,
+              progression=(("A", "C", "E"), ("F", "A", "C"), ("C", "E", "G"), ("G", "B", "D"))) -> Path:
+    """Emotional score: soft pads and piano-like arpeggios; a pulse and drums join
+    between drums[0] and drums[1] seconds (None = never / until the end)."""
+    rng = np.random.default_rng(seed)
+    n = int(seconds * SR)
+    mix = np.zeros(n)
+    beat = 60 / bpm
+    bar = 4 * beat
+    d0 = drums[0] if drums[0] is not None else seconds + 1
+    d1 = drums[1] if drums[1] is not None else seconds + 1
+    t_bar = np.arange(int(bar * SR)) / SR
+    for b in range(int(np.ceil(seconds / bar))):
+        chord = progression[b % len(progression)]
+        start = int(b * bar * SR)
+        m = min(n, start + len(t_bar)) - start
+        pad = sum(np.sin(2 * np.pi * freq(c, 3) * t_bar * d) + 0.5 * np.sin(2 * np.pi * freq(c, 4) * t_bar * d)
+                  for c in chord for d in (0.996, 1.004))
+        mix[start:start + m] += (pad * _env(len(t_bar), 1.2, 1.2) * 0.05)[:m]
+        # piano-like arpeggio: eighth notes up the chord
+        notes = [freq(chord[i % 3], 5 if i < 3 else 6) for i in (0, 1, 2, 1, 0, 1, 2, 1)]
+        for e, f in enumerate(notes):
+            s = start + int(e * beat / 2 * SR)
+            tt = np.arange(int(1.2 * SR)) / SR
+            if s >= n:
+                break
+            pluck = (np.sin(2 * np.pi * f * tt) + 0.3 * np.sin(4 * np.pi * f * tt)) * np.exp(-tt * 3.5) * 0.06
+            mix[s:s + len(tt)] += pluck[:n - s]
+        bar_t = b * bar
+        if d0 <= bar_t < d1:            # bass pulse + drums in the energetic part
+            root = freq(chord[0], 2)
+            for e in range(8):
+                s = start + int(e * beat / 2 * SR)
+                tt = np.arange(int(beat / 2 * SR * 0.9)) / SR
+                if s >= n:
+                    break
+                mix[s:s + len(tt)] += (_saw(root, tt, 5) * np.exp(-tt * 4) * 0.09)[:n - s]
+            for k in range(4):
+                s = start + int(k * beat * SR)
+                tt = np.arange(int(0.4 * SR)) / SR
+                kick = np.sin(2 * np.pi * (42 + 80 * np.exp(-tt * 28)) * tt) * np.exp(-tt * 8) * 0.4
+                mix[s:s + len(tt)] += kick[:max(0, n - s)]
+                if k in (1, 3):
+                    sn = rng.normal(0, 1, int(0.25 * SR)) * np.exp(-np.arange(int(0.25 * SR)) / SR * 16) * 0.09
+                    mix[s:s + len(sn)] += sn[:max(0, n - s)]
+    mix = _lowpass(mix, 0.4)
+    mix *= _env(n, 2.5, 4.0)
+    return _write(mix, out)
+
+
+def engine_rev(out: Path, idle=1100, peak=9000, rise=0.6, hold=0.5, cylinders=10) -> Path:
+    """A high-revving V10: firing frequency sweeps from idle to peak RPM, then falls."""
+    total = rise + hold + 1.4
+    t = np.arange(int(total * SR)) / SR
+    rpm = np.where(t < rise, idle + (peak - idle) * (t / rise) ** 0.7,
+                   np.where(t < rise + hold, peak, idle + (peak - idle) * np.exp(-(t - rise - hold) * 2.2)))
+    f = rpm / 60 * cylinders / 2            # firing frequency of a 4-stroke engine
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    tone = sum(np.sin(k * phase) / k ** 0.8 for k in range(1, 9))
+    tone = np.tanh(tone * 1.8)              # mechanical edge
+    rasp = np.random.default_rng(3).normal(0, 0.15, len(t)) * (rpm / peak)
+    env = np.minimum(1, t / 0.05) * np.where(t > total - 0.5, (total - t) / 0.5, 1)
+    return _write((tone + rasp) * env * (0.4 + 0.6 * rpm / peak), out)
