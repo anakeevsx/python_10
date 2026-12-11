@@ -67,7 +67,7 @@ def main() -> None:
                 "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
     else:
         cmd += ["-c:v", "copy"]
-    cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", str(final)]
+    cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", str(final)]
     subprocess.run(cmd, check=True)
 
     print(f"\nVideo:     {final}")

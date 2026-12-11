@@ -66,6 +66,10 @@ class MyVideo(VoiceoverScene):
 
 Цвета и шрифты канала задаются в `yt/style.py`. Фон без авторских прав: `self.add_ambience("rain")` в конце `construct()` добавляет шум дождя.
 
+Звуковые эффекты: `self.sfx("bang")` (также `alarm`, `beep`, `static`, `engine`, `whoosh`, `click`). Голос по рации: `self.voiceover("Okay, Joe.", voice="en-US-GuyNeural", radio=True)`. Темп голоса edge: переменная `YT_EDGE_RATE`, например `-10%`.
+
+Серия из нескольких частей: `episodes/apollo13.py` (классы `Part1TheBang` … `Part5Blackout`, общий таймер миссии и шапка «PART n/5»).
+
 Вертикальные ролики (`--shorts`): кадр 4.5 × 8 единиц Manim. Пример истории: `episodes/the_empty_seat.py`.
 
 ## Структура

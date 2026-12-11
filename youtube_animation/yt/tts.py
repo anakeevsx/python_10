@@ -34,20 +34,21 @@ def audio_duration(path: Path) -> float:
     return float(out.stdout.strip())
 
 
-def _edge(text: str, out: Path) -> None:
+def _edge(text: str, out: Path, voice: str | None = None) -> None:
     import edge_tts
 
     async def run():
         proxy = os.environ.get("HTTPS_PROXY") or None
-        await edge_tts.Communicate(text, EDGE_VOICE, proxy=proxy).save(str(out))
+        rate = os.environ.get("YT_EDGE_RATE", "+0%")
+        await edge_tts.Communicate(text, voice or EDGE_VOICE, rate=rate, proxy=proxy).save(str(out))
 
     asyncio.run(run())
 
 
-def _elevenlabs(text: str, out: Path) -> None:
+def _elevenlabs(text: str, out: Path, voice: str | None = None) -> None:
     key = os.environ["ELEVENLABS_API_KEY"]
     req = urllib.request.Request(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVEN_VOICE}",
+        f"https://api.elevenlabs.io/v1/text-to-speech/{voice or ELEVEN_VOICE}",
         data=json.dumps({"text": text, "model_id": ELEVEN_MODEL}).encode(),
         headers={"xi-api-key": key, "Content-Type": "application/json",
                  "Accept": "audio/mpeg"},
@@ -56,7 +57,7 @@ def _elevenlabs(text: str, out: Path) -> None:
         out.write_bytes(resp.read())
 
 
-def _espeak(text: str, out: Path) -> None:
+def _espeak(text: str, out: Path, voice: str | None = None) -> None:
     wav = out.with_suffix(".wav")
     subprocess.run(["espeak-ng", "-v", ESPEAK_VOICE, "-s", "165", "-w", str(wav), text],
                    check=True)
@@ -64,19 +65,19 @@ def _espeak(text: str, out: Path) -> None:
     wav.unlink()
 
 
-def _silent(text: str, out: Path) -> None:
+def _silent(text: str, out: Path, voice: str | None = None) -> None:
     seconds = max(1.0, len(text) / 15)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
                     "anullsrc=r=44100:cl=mono", "-t", f"{seconds:.2f}", str(out)], check=True)
 
 
-def _with_retries(fn, text: str, out: Path, tries: int) -> None:
+def _with_retries(fn, text: str, out: Path, tries: int, voice: str | None = None) -> None:
     """The free edge voice drops connections now and then: retry before giving up,
     so one video does not end up with two different voices."""
     import time
     for attempt in range(tries):
         try:
-            return fn(text, out)
+            return fn(text, out, voice)
         except Exception:
             if attempt == tries - 1:
                 raise
@@ -94,21 +95,45 @@ def _order() -> list[str]:
     return order + ["edge", "espeak", "silent"]
 
 
-def synthesize(text: str) -> tuple[Path, float]:
-    """Return (mp3 path, duration in seconds) for the text, using the cache."""
+def radioize(src: Path) -> Path:
+    """Make a voice sound like it comes over a crackly radio link."""
+    out = src.with_name(src.stem + "-radio.mp3")
+    if not out.exists():
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-f", "lavfi", "-i",
+             "anoisesrc=color=white:amplitude=0.05:seed=5", "-filter_complex",
+             "[0:a]highpass=f=450,lowpass=f=2800,acompressor=threshold=-22dB:ratio=6,"
+             "volume=2.2[v];[1:a]highpass=f=1500,volume=0.6[n];"
+             "[v][n]amix=inputs=2:duration=first:normalize=0", str(out)],
+            check=True)
+    return out
+
+
+def synthesize(text: str, voice: str | None = None, radio: bool = False) -> tuple[Path, float]:
+    """Return (mp3 path, duration in seconds) for the text, using the cache.
+
+    voice: a voice name for the chosen backend (e.g. an edge voice), or None for default.
+    radio: band-limit the voice and add static, like a radio transmission."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     errors = []
     for name in _order():
-        voice = {"edge": EDGE_VOICE, "elevenlabs": ELEVEN_VOICE, "espeak": ESPEAK_VOICE}.get(name, "")
-        digest = hashlib.sha1(f"{name}|{voice}|{text}".encode()).hexdigest()[:16]
+        use_voice = voice if name in ("edge", "elevenlabs") else None
+        key = use_voice or {"edge": EDGE_VOICE, "elevenlabs": ELEVEN_VOICE,
+                            "espeak": ESPEAK_VOICE}.get(name, "")
+        if name == "edge" and os.environ.get("YT_EDGE_RATE", "+0%") != "+0%":
+            key += "|" + os.environ["YT_EDGE_RATE"]
+        digest = hashlib.sha1(f"{name}|{key}|{text}".encode()).hexdigest()[:16]
         out = CACHE_DIR / f"{name}-{digest}.mp3"
         if not out.exists() or out.stat().st_size == 0:
             try:
-                _with_retries(BACKENDS[name], text, out, tries=4 if name == "edge" else 1)
+                _with_retries(BACKENDS[name], text, out, tries=4 if name == "edge" else 1,
+                              voice=use_voice)
             except Exception as exc:  # fall through to the next backend
                 out.unlink(missing_ok=True)
                 errors.append(f"{name}: {exc.__class__.__name__}: {exc}")
                 print(f"[tts] {name} failed ({exc.__class__.__name__}), trying next backend")
                 continue
+        if radio:
+            out = radioize(out)
         return out, audio_duration(out)
     raise RuntimeError("All TTS backends failed:\n" + "\n".join(errors))

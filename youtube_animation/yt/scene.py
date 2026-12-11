@@ -45,9 +45,11 @@ class VoiceoverScene(Scene):
         return self.renderer.time
 
     @contextmanager
-    def voiceover(self, text: str, pad: float = 0.25):
-        """Play narration for `text`; animations inside the block run over it."""
-        path, duration = synthesize(text)
+    def voiceover(self, text: str, pad: float = 0.25, voice: str | None = None,
+                  radio: bool = False):
+        """Play narration for `text`; animations inside the block run over it.
+        voice: another TTS voice (e.g. a character); radio: sound like a radio link."""
+        path, duration = synthesize(text, voice=voice, radio=radio)
         clip = Clip(text=text, duration=duration, start=self.now)
         self.add_sound(str(path))
         self._cues += cues_for(text, clip.start, duration, self.subtitle_chars)
@@ -61,6 +63,11 @@ class VoiceoverScene(Scene):
         from .ambience import ambience
         length = self.now
         self.add_sound(str(ambience(kind, length)), time_offset=-length, gain=gain)
+
+    def sfx(self, kind: str, gain: float = -6, delay: float = 0.0):
+        """Play a sound effect now (or `delay` seconds from now)."""
+        from .ambience import sfx
+        self.add_sound(str(sfx(kind)), time_offset=delay, gain=gain)
 
     def tear_down(self):
         super().tear_down()
