@@ -46,11 +46,11 @@ class VoiceoverScene(Scene):
 
     @contextmanager
     def voiceover(self, text: str, pad: float = 0.25, voice: str | None = None,
-                  radio: bool = False, sub: str | None = None):
+                  radio: bool = False, sub: str | None = None, rate: str | None = None):
         """Play narration for `text`; animations inside the block run over it.
         voice: another TTS voice (e.g. a character); radio: sound like a radio link.
         sub: subtitle text when it should differ from what is spoken (e.g. "LFA" vs "L F A")."""
-        path, duration = synthesize(text, voice=voice, radio=radio)
+        path, duration = synthesize(text, voice=voice, radio=radio, rate=rate)
         clip = Clip(text=text, duration=duration, start=self.now)
         self.add_sound(str(path))
         self._cues += cues_for(sub or text, clip.start, duration, self.subtitle_chars)
@@ -72,11 +72,11 @@ class VoiceoverScene(Scene):
         own = [p for p in own if p.exists()]
         if own:                        # a user-provided sound overrides the generated one
             path = own[0]
-        elif kind == "rev":
+        elif kind in ("rev", "rev_long"):
             from .music import engine_rev
-            path = CACHE_DIR / "sfx-rev.wav"
+            path = CACHE_DIR / f"sfx-{kind}.wav"
             if not path.exists():
-                engine_rev(path)
+                engine_rev(path, **({"t_rise": 1.6, "t_hold": 2.5} if kind == "rev_long" else {}))
         else:
             path = sfx(kind)
         self.add_sound(str(path), time_offset=delay, gain=gain)

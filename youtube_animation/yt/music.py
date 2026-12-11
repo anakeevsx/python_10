@@ -109,10 +109,11 @@ def _write(mix: np.ndarray, out: Path) -> Path:
     return out
 
 
-def cinematic(seconds: float, out: Path, bpm: int = 76, drums=(None, None), seed: int = 2,
+def cinematic(seconds: float, out: Path, bpm: int = 76, drums=(None, None), seed: int = 2, mute=(),
               progression=(("A", "C", "E"), ("F", "A", "C"), ("C", "E", "G"), ("G", "B", "D"))) -> Path:
     """Emotional score: soft pads and piano-like arpeggios; a pulse and drums join
-    between drums[0] and drums[1] seconds (None = never / until the end)."""
+    between drums[0] and drums[1] seconds (None = never / until the end).
+    mute: ((start, end), ...) windows of silence, e.g. a dramatic pause before a big moment."""
     rng = np.random.default_rng(seed)
     n = int(seconds * SR)
     mix = np.zeros(n)
@@ -156,17 +157,21 @@ def cinematic(seconds: float, out: Path, bpm: int = 76, drums=(None, None), seed
                     mix[s:s + len(sn)] += sn[:max(0, n - s)]
     mix = _lowpass(mix, 0.4)
     mix *= _env(n, 2.5, 4.0)
-    return _write(mix, out)
+    gain = np.ones(n)
+    for a, b in mute:                     # smooth 0.25 s fades around each silence
+        t = np.arange(n) / SR
+        gain *= np.clip(np.maximum(a - t, t - b) / 0.25, 0, 1)
+    return _write(mix * gain, out)
 
 
-def engine_rev(out: Path, idle=1100, peak=9000, cylinders=10, seed=7) -> Path:
+def engine_rev(out: Path, idle=1100, peak=9000, cylinders=10, seed=7, t_rise=0.6, t_hold=0.0) -> Path:
     """Physically-inspired high-revving V10 (Lexus LFA-like character).
 
     Every cylinder firing is an exhaust pulse; the pulse train goes through fixed exhaust
     resonances (formants), so the pitch climbs while the timbre stays metallic. Sequence:
     idle, 0.6 s rev to the limiter, limiter bounce, lift-off with a few overrun pops."""
     rng = np.random.default_rng(seed)
-    t_idle, t_rise, t_lim, t_fall = 0.3, 0.6, 0.4, 1.5
+    t_idle, t_lim, t_fall = 0.3, 0.4 + t_hold, 1.5
     total = t_idle + t_rise + t_lim + t_fall
     n = int(total * SR)
     t = np.arange(n) / SR

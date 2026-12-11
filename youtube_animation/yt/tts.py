@@ -109,11 +109,23 @@ def radioize(src: Path) -> Path:
     return out
 
 
-def synthesize(text: str, voice: str | None = None, radio: bool = False) -> tuple[Path, float]:
+def synthesize(text: str, voice: str | None = None, radio: bool = False,
+               rate: str | None = None) -> tuple[Path, float]:
     """Return (mp3 path, duration in seconds) for the text, using the cache.
 
     voice: a voice name for the chosen backend (e.g. an edge voice), or None for default.
-    radio: band-limit the voice and add static, like a radio transmission."""
+    radio: band-limit the voice and add static, like a radio transmission.
+    rate: speaking rate for this line only, e.g. "+12%" (edge voices)."""
+    if rate is not None:
+        saved = os.environ.get("YT_EDGE_RATE")
+        os.environ["YT_EDGE_RATE"] = rate
+        try:
+            return synthesize(text, voice=voice, radio=radio)
+        finally:
+            if saved is None:
+                os.environ.pop("YT_EDGE_RATE", None)
+            else:
+                os.environ["YT_EDGE_RATE"] = saved
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     errors = []
     for name in _order():

@@ -17,7 +17,7 @@ from manim import (DOWN, LEFT, ORIGIN, RIGHT, UP, PI, Arc, Circle, Create, Dot, 
 from yt import VoiceoverScene
 from yt.shapes import backdrop, glow, live_text, rect
 
-os.environ.setdefault("YT_EDGE_RATE", "-6%")      # slower, more cinematic storytelling
+VOICE = "en-US-GuyNeural"     # Microsoft voice with a "passion" style: more energy
 
 BG = "#07070B"
 INK = "#121218"
@@ -183,10 +183,15 @@ def spotlight(center=P(0, 0.4)):
 class LexusLFA(VoiceoverScene):
     subtitle_chars = 24
 
+    def voiceover(self, text, **kw):
+        kw.setdefault("voice", VOICE)
+        return super().voiceover(text, **kw)
+
     def construct(self):
         if config.frame_width > config.frame_height:
             raise SystemExit("Render with --shorts: this video is vertical (9:16).")
         self.camera.background_color = BG
+        self.mutes = []
         self.hook()
         self.boring_toyota()
         self.start_over()
@@ -194,7 +199,8 @@ class LexusLFA(VoiceoverScene):
         drums_end = self.now
         self.flaws()
         self.ending()
-        self.add_music("cinematic", gain=-17, drums=(round(self.drums_start, 1), round(drums_end, 1)))
+        self.add_music("cinematic", gain=-15, drums=(round(self.drums_start, 1), round(drums_end, 1)),
+                       mute=tuple(self.mutes))
 
     def clear(self, run_time=0.4):
         for m in self.mobjects:
@@ -208,7 +214,7 @@ class LexusLFA(VoiceoverScene):
         digits_rpm = ValueTracker(800)
         digits = live_text(lambda: f"{int(digits_rpm.get_value()):,}", size=60, color=WHITE).move_to(P(0, -0.95))
         label = txt("RPM", 22, GREY, font=MONO).next_to(digits, DOWN, buff=0.1)
-        with self.voiceover("This engine revs so fast, a real needle couldn't keep up.") as vo:
+        with self.voiceover("This engine revs so fast... a real needle couldn't keep up!", rate="+25%") as vo:
             self.add(tach, digits, label)
             self.play(FadeIn(tach, scale=0.9), run_time=0.4)
             self.sfx("rev", gain=-8)          # 0.3 s idle, then the 0.6 s rev
@@ -223,7 +229,7 @@ class LexusLFA(VoiceoverScene):
         dots.move_to(tach.hub)
         lit = VGroup(*[d for d in dots if abs(d.get_center()[1] - tach.hub.get_center()[1]) < 0.07
                        and d.get_center()[0] > tach.hub.get_center()[0] - 0.65])
-        with self.voiceover("So they faked one.") as vo:
+        with self.voiceover("So they faked one.", rate="+7%") as vo:
             tach.needle.clear_updaters()
             self.play(FadeOut(tach.needle), FadeIn(dots), run_time=0.4)
             self.play(LaggedStart(*[d.animate.set_fill(CRIMSON) for d in lit], lag_ratio=0.08),
@@ -233,7 +239,7 @@ class LexusLFA(VoiceoverScene):
                          for n, w, c in (("10", "YEARS", WHITE), ("500", "CARS", WHITE), ("1", "SOUND", CRIMSON))]
                        ).arrange(RIGHT, buff=0.45)
         fit(stats, 4.0).move_to(P(0, 1.0))
-        with self.voiceover("Ten years. Five hundred cars. And a sound that still gives people chills.") as vo:
+        with self.voiceover("Ten years. Five hundred cars. And a sound... that still gives people chills.", rate="+15%") as vo:
             self.clear(0.3)
             for s in stats:
                 self.play(FadeIn(s, shift=UP * 0.3), run_time=0.35)
@@ -243,7 +249,7 @@ class LexusLFA(VoiceoverScene):
         streak = Line(P(-3, 0.1), P(3, 0.1), stroke_color=CRIMSON, stroke_width=3)
         title = VGroup(txt("LEXUS", 30, GREY, "MEDIUM"), txt("LFA", 92, WHITE)).arrange(DOWN, buff=0.0).move_to(P(0, 2.3))
         light = spotlight(P(0, 0.4))
-        with self.voiceover("This is the story of the Lexus L F A.", sub="This is the story of the Lexus LFA.") as vo:
+        with self.voiceover("This is the story of the Lexus L F A.", sub="This is the story of the Lexus LFA.", rate="+10%") as vo:
             self.play(FadeOut(stats), run_time=0.3)
             self.add(light)
             self.sfx("whoosh", gain=-8)
@@ -260,7 +266,7 @@ class LexusLFA(VoiceoverScene):
         for w, c in zip(words, cars):
             fit(w, 2.4).next_to(c, RIGHT, buff=0.3).align_to(P(-0.35, 0), LEFT)
         year = txt("EARLY 2000s", 26, AMBER, font=MONO).move_to(P(0, 3.0))
-        with self.voiceover("In the early two thousands, Toyota had a reputation. Reliable. Sensible.") as vo:
+        with self.voiceover("In the early two thousands, Toyota had a reputation. Reliable. Sensible.", rate="+20%") as vo:
             self.clear(0.4)
             self.play(FadeIn(year), LaggedStart(*[FadeIn(c, shift=RIGHT * 0.3) for c in cars], lag_ratio=0.2),
                       run_time=1.0)
@@ -268,7 +274,7 @@ class LexusLFA(VoiceoverScene):
             self.play(FadeIn(words[0]), run_time=0.4)
             self.wait(max(0.1, vo.duration * 0.25 - 0.4))
             self.play(FadeIn(words[1]), run_time=0.4)
-        with self.voiceover("Boring.") as vo:
+        with self.voiceover("Boring.", rate="+5%") as vo:
             self.play(FadeIn(words[2], scale=1.3), cars.animate.set_opacity(0.4), run_time=0.5)
 
         blueprint = backdrop(BLUEPRINT)
@@ -277,8 +283,8 @@ class LexusLFA(VoiceoverScene):
         sketch = supercar(outline=True).scale(1.0).move_to(P(0, 0.9))
         dream = VGroup(txt("THE DREAM:", 26, "#8FB8E8", font=MONO),
                        fit(txt("STAND NEXT TO FERRARI", 34, WHITE), 4.0)).arrange(DOWN, buff=0.12).move_to(P(0, 2.6))
-        with self.voiceover("But a small team of engineers had a crazy dream: build a supercar that could "
-                            "stand next to Ferrari.") as vo:
+        with self.voiceover("But a small team of engineers had a crazy dream! Build a supercar that could "
+                            "stand next to Ferrari.", rate="+23%") as vo:
             self.clear(0.4)
             self.add(blueprint, grid)
             self.play(FadeIn(blueprint), FadeIn(grid), run_time=0.5)
@@ -290,7 +296,7 @@ class LexusLFA(VoiceoverScene):
         car = supercar(SILVER).move_to(P(0, 0.9))
         tag = VGroup(txt("2005", 30, AMBER, font=MONO), txt("ALUMINUM BODY", 30, WHITE)).arrange(DOWN, buff=0.1).move_to(P(0, 2.5))
         years = txt("YEARS OF WORK", 24, GREY, font=MONO).move_to(P(0, -0.3))
-        with self.voiceover("By 2005, the car was almost ready. Years of work, in aluminum.") as vo:
+        with self.voiceover("By 2005, the car was almost ready. Years of work, in aluminum.", rate="+18%") as vo:
             self.clear(0.4)
             light = spotlight(P(0, 0.9))
             self.add(light)
@@ -303,8 +309,8 @@ class LexusLFA(VoiceoverScene):
                                         stroke_color=CRIMSON, stroke_width=7), stamp_t).rotate(0.15)
         fit(stamp, 4.0).move_to(P(0, 0.9))
         over = txt("START OVER.", 44, WHITE).move_to(P(0, -0.35))
-        with self.voiceover("Then they made a painful decision. Aluminum wasn't good enough. They threw it "
-                            "all away, and started over.") as vo:
+        with self.voiceover("Then... they made a painful decision. Aluminum wasn't good enough. They threw it "
+                            "all away. And started over.", rate="+11%") as vo:
             self.wait(vo.duration * 0.35)
             self.sfx("bang", gain=-14)
             self.play(FadeIn(stamp, scale=1.8), car.animate.set_opacity(0.25), FadeOut(years), run_time=0.3)
@@ -314,7 +320,7 @@ class LexusLFA(VoiceoverScene):
         weave = carbon_weave(16, 28, 0.3).move_to(P(0, 0))
         shade = backdrop(BG).set_opacity(0.55)
         fiber = txt("CARBON FIBER", 46, WHITE).move_to(P(0, 1.6))
-        with self.voiceover("This time, in carbon fiber.") as vo:
+        with self.voiceover("This time, in carbon fiber!", rate="+21%") as vo:
             self.clear(0.3)
             self.play(LaggedStart(*[FadeIn(t) for t in weave], lag_ratio=0.002), run_time=1.0)
             self.add(shade)
@@ -329,7 +335,7 @@ class LexusLFA(VoiceoverScene):
         origin = VGroup(txt("1926", 40, AMBER, font=MONO), fit(txt("TOYODA AUTOMATIC LOOM WORKS", 26, WHITE), 4.0)
                         ).arrange(DOWN, buff=0.1).move_to(P(0, 2.85))
         with self.voiceover("There was no machine to weave it the way they wanted. So Toyota, a company that "
-                            "started out building weaving looms, built its own.") as vo:
+                            "started out building weaving looms, built its own.", rate="+21%") as vo:
             self.clear(0.3)
             self.play(FadeIn(loom), LaggedStart(*[Create(t) for t in threads], lag_ratio=0.1), run_time=1.0)
             self.add(shuttle)
@@ -355,7 +361,7 @@ class LexusLFA(VoiceoverScene):
             k = order[int(clock[0] * 14) % 10]
             for i, b in enumerate(g[1]):
                 b.set_fill(CRIMSON if i == k else "#2A2D35", 1)
-        with self.voiceover("And the heart of it? A four point eight liter V10. No turbos.") as vo:
+        with self.voiceover("And the heart of it? A four point eight liter V10. No turbos!", rate="+23%") as vo:
             self.clear(0.3)
             self.play(FadeIn(heart), FadeIn(v10, scale=0.9), run_time=0.6)
             v10.add_updater(fire)
@@ -367,7 +373,7 @@ class LexusLFA(VoiceoverScene):
         counter = live_text(lambda: f"{int(rpm.get_value()):,}", size=84, color=WHITE).move_to(P(0, 1.3))
         rpm_l = txt("RPM", 26, GREY, font=MONO).next_to(counter, DOWN, buff=0.15)
         secs = fit(txt("0.6 SECONDS", 44, CRIMSON), 4.0).move_to(P(0, -0.35))
-        with self.voiceover("From idle to nine thousand R P M, in six tenths of a second.", sub="From idle to nine thousand RPM, in six tenths of a second.") as vo:
+        with self.voiceover("From idle to nine thousand R P M, in six tenths of a second.", sub="From idle to nine thousand RPM, in six tenths of a second.", rate="+27%") as vo:
             self.clear(0.3)
             self.play(FadeIn(counter), FadeIn(rpm_l), run_time=0.3)
             self.wait(max(0.1, vo.duration * 0.55 - 0.3))
@@ -383,7 +389,7 @@ class LexusLFA(VoiceoverScene):
                        and d.get_center()[0] > tach.hub.get_center()[0] - 0.65])
         screen = txt("IT'S A SCREEN", 36, WHITE).move_to(P(0, -0.8))
         with self.voiceover("An analog needle physically couldn't follow it. So the tachometer became a screen, "
-                            "pretending to be a needle.") as vo:
+                            "pretending to be a needle.", rate="+23%") as vo:
             self.clear(0.3)
             self.add(tach)
             self.play(FadeIn(tach), run_time=0.3)
@@ -404,7 +410,7 @@ class LexusLFA(VoiceoverScene):
                       Line(P(0, -0.03), P(0, -0.6), stroke_color=SILVER, stroke_width=8)).move_to(P(0, 0.6))
         yam = VGroup(txt("TUNED BY", 24, GREY, font=MONO), txt("MUSIC ENGINEERS", 40, WHITE)).arrange(DOWN, buff=0.1)
         fit(yam).move_to(P(0, -0.85))
-        with self.voiceover("Then Yamaha's music engineers tuned how it sounds. Like an instrument.") as vo:
+        with self.voiceover("Then Yamaha's music engineers tuned how it sounds. Like an instrument.", rate="+19%") as vo:
             self.clear(0.3)
             self.play(FadeIn(fork, shift=UP * 0.2), run_time=0.5)
             self.play(LaggedStart(*[FadeIn(n, shift=UP * 0.3) for n in notes], lag_ratio=0.3),
@@ -425,17 +431,30 @@ class LexusLFA(VoiceoverScene):
             phase[0] += dt * 25
             m.become(wave())
         w.add_updater(upd)
-        listen = txt("LISTEN.", 54, WHITE).move_to(P(0, 2.6))
-        with self.voiceover("Listen.", pad=0.1) as vo:
+        listen = txt("LISTEN.", 54, WHITE).move_to(P(0, 3.15))
+        red = backdrop(CRIMSON).set_opacity(0)
+        peak = txt("9,000 RPM", 46, CRIMSON).move_to(P(0, -1.15))
+        mute_from = self.now + 0.2
+        with self.voiceover("Listen.", pad=0.1, rate="+3%") as vo:
             self.clear(0.3)
-            self.add(w)
+            self.add(red, w)
             self.play(FadeIn(listen), run_time=0.4)
-        self.sfx("rev", gain=-2)
-        self.play(amp.animate.set_value(0.2), run_time=0.3)            # idle
-        self.play(amp.animate.set_value(1.1), run_time=0.6, rate_func=rate_functions.ease_in_quad)
-        self.play(amp.animate.set_value(0.95), run_time=0.4, rate_func=there_and_back)   # limiter
-        self.play(amp.animate.set_value(0.05), run_time=1.5)
+        self.wait(0.5)                                                   # a breath of silence
+        self.sfx("rev_long", gain=-1)
+        # build-up: the wave and the red light grow with the revs
+        self.play(amp.animate.set_value(1.0), red.animate.set_opacity(0.14), run_time=1.4,
+                  rate_func=rate_functions.ease_in_quad)
+        self.play(FadeIn(peak, scale=1.6), listen.animate.set_color(CRIMSON), run_time=0.25)
+        # hold at the top: pulsing, like the engine is screaming
+        for _ in range(2):
+            self.play(amp.animate.set_value(1.15), red.animate.set_opacity(0.22), run_time=0.7,
+                      rate_func=there_and_back)
+            self.play(amp.animate.set_value(1.05), run_time=0.6, rate_func=there_and_back)
+        # lift off
+        self.play(amp.animate.set_value(0.05), red.animate.set_opacity(0), FadeOut(peak),
+                  run_time=1.6)
         self.wait(0.3)
+        self.mutes.append((round(mute_from, 1), round(self.now, 1)))
 
     # 5 ------------------------------------------------------------- flaws
     def flaws(self):
@@ -445,7 +464,7 @@ class LexusLFA(VoiceoverScene):
         harsh = txt("HARSH\nGEARBOX", 28, WHITE).move_to(P(0.85, 1.5))
         tag = price_tag("$375,000").move_to(P(0, -0.2))
         with self.voiceover("It wasn't perfect. The gearbox was harsh. And the price? Almost four hundred "
-                            "thousand dollars.") as vo:
+                            "thousand dollars.", rate="+19%") as vo:
             self.clear(0.4)
             self.play(FadeIn(gear), FadeIn(harsh), run_time=0.5)
             self.play(Wiggle(gear, scale_value=1.05, rotation_angle=0.25, n_wiggles=4), run_time=0.8)
@@ -458,7 +477,7 @@ class LexusLFA(VoiceoverScene):
         for b in bubbles:
             fit(b, 4.0)
             b.shift(RIGHT * min(0, 2.15 - b.get_right()[0]) + RIGHT * max(0, -2.15 - b.get_left()[0]))
-        with self.voiceover("People laughed. A Toyota? For that price?") as vo:
+        with self.voiceover("People laughed! A Toyota? For that price?!", rate="+25%") as vo:
             self.clear(0.3)
             for b in bubbles:
                 self.play(FadeIn(b, scale=0.7), run_time=0.3)
@@ -470,12 +489,12 @@ class LexusLFA(VoiceoverScene):
         date = live_text(lambda: "DEC 2010" if count.get_value() < 250 else ("DEC 2011" if count.get_value() < 480 else "DEC 2012"),
                          size=30, color=AMBER).move_to(P(0, 2.75))
         pace = txt("ABOUT ONE A DAY", 28, WHITE).move_to(P(0, -0.35))
-        with self.voiceover("Production started in December 2010. About one car a day.") as vo:
+        with self.voiceover("Production started in December 2010. About one car a day.", rate="+21%") as vo:
             self.clear(0.3)
             self.play(FadeIn(number), FadeIn(built), FadeIn(date), run_time=0.4)
             self.play(count.animate.set_value(60), FadeIn(pace), run_time=max(0.5, vo.duration - 0.4), rate_func=linear)
         over = txt("THAT'S IT.", 44, CRIMSON).move_to(P(0, -0.35))
-        with self.voiceover("Two years later, it was over. Exactly five hundred cars.") as vo:
+        with self.voiceover("Two years later... it was over. Exactly five hundred cars.", rate="+11%") as vo:
             self.play(count.animate.set_value(500), FadeOut(pace), run_time=vo.duration * 0.6,
                       rate_func=rate_functions.ease_out_cubic)
             number.state["color"] = CRIMSON
@@ -483,7 +502,7 @@ class LexusLFA(VoiceoverScene):
 
         loss = VGroup(txt("−$", 120, CRIMSON), txt("ON EVERY CAR", 30, WHITE)).arrange(DOWN, buff=0.15).move_to(P(0, 1.1))
         reportedly = txt("(reportedly)", 22, GREY, "MEDIUM").next_to(loss, DOWN, buff=0.15)
-        with self.voiceover("And Toyota reportedly lost money on every single one.") as vo:
+        with self.voiceover("And Toyota reportedly lost money on every single one.", rate="+9%") as vo:
             self.clear(0.3)
             self.play(FadeIn(loss[0], scale=1.4), run_time=0.5)
             self.play(FadeIn(loss[1]), FadeIn(reportedly), run_time=max(0.4, vo.duration - 0.5))
@@ -491,14 +510,14 @@ class LexusLFA(VoiceoverScene):
     # 6 ------------------------------------------------------------ ending
     def ending(self):
         why = txt("SO WHY?", 70, WHITE).move_to(P(0, 1.0))
-        with self.voiceover("So why do it?") as vo:
+        with self.voiceover("So why do it?", rate="+7%") as vo:
             self.clear(0.4)
             self.play(FadeIn(why, scale=1.2), run_time=0.5)
         self.wait(0.5)
 
         lines = VGroup(fit(txt("NOT TO SELL.", 50, GREY), 4.0), fit(txt("TO PROVE.", 64, CRIMSON), 4.0)
                        ).arrange(DOWN, buff=0.3).move_to(P(0, 1.0))
-        with self.voiceover("Because the L F A was never meant to make money. It was meant to prove something.", sub="Because the LFA was never meant to make money. It was meant to prove something.") as vo:
+        with self.voiceover("Because the L F A was never meant to make money. It was meant to prove something.", sub="Because the LFA was never meant to make money. It was meant to prove something.", rate="+15%") as vo:
             self.play(FadeOut(why), FadeIn(lines[0], shift=UP * 0.2), run_time=0.5)
             self.wait(max(0.1, vo.duration * 0.55 - 0.5))
             self.play(FadeIn(lines[1], scale=1.2), run_time=0.5)
@@ -507,7 +526,7 @@ class LexusLFA(VoiceoverScene):
         light = spotlight(P(0, 0.75))
         halo = glow(P(0, 0.75), CRIMSON, (1.6, 2.3), (0.08, 0.04))
         legend = txt("A LEGEND", 54, WHITE).move_to(P(0, 2.55))
-        with self.voiceover("That a company known for sensible cars could build a legend.") as vo:
+        with self.voiceover("That a company known for sensible cars... could build a legend.", rate="+17%") as vo:
             self.clear(0.4)
             self.add(light, halo)
             self.play(FadeIn(light), FadeIn(halo), FadeIn(car, shift=UP * 0.2), run_time=1.0)
@@ -520,7 +539,7 @@ class LexusLFA(VoiceoverScene):
                                    stroke_color=GREEN, stroke_width=6)
         then = txt("2010: $375K", 24, GREY, font=MONO).move_to(P(-0.85, -0.75))
         now = txt("TODAY: 2x+", 34, GREEN).move_to(P(0.6, 2.75))
-        with self.voiceover("Today, an L F A can sell for more than twice its original price.", sub="Today, an LFA can sell for more than twice its original price.") as vo:
+        with self.voiceover("Today, an L F A can sell for more than twice its original price.", sub="Today, an LFA can sell for more than twice its original price.", rate="+19%") as vo:
             self.clear(0.4)
             self.play(Create(axes), FadeIn(then), run_time=0.6)
             self.play(Create(curve), run_time=max(0.5, vo.duration * 0.6))
@@ -529,11 +548,11 @@ class LexusLFA(VoiceoverScene):
         q1 = txt("Some things aren't\nbuilt to sell.", 42, GREY, "MEDIUM")
         q2 = txt("They're built to\nbe remembered.", 46, WHITE)
         quote = VGroup(fit(q1), fit(q2)).arrange(DOWN, buff=0.45).move_to(P(0, 1.0))
-        with self.voiceover("Some things aren't built to sell.") as vo:
+        with self.voiceover("Some things aren't built to sell.", rate="+5%") as vo:
             self.clear(0.5)
             self.play(FadeIn(q1, shift=UP * 0.2), run_time=max(0.5, vo.duration * 0.6))
         self.wait(0.3)
-        with self.voiceover("They're built to be remembered.") as vo:
+        with self.voiceover("They're built to be remembered.", rate="+3%") as vo:
             self.play(FadeIn(q2, shift=UP * 0.2), run_time=max(0.5, vo.duration * 0.6))
         self.wait(0.8)
         sign = VGroup(txt("LEXUS LFA", 48, WHITE), fit(txt("2010 \u2013 2012  \u00b7  500 CARS", 24, GREY, "MEDIUM", MONO), 4.0)
