@@ -211,7 +211,7 @@ class LexusLFA(VoiceoverScene):
         with self.voiceover("This engine revs so fast, a real needle couldn't keep up.") as vo:
             self.add(tach, digits, label)
             self.play(FadeIn(tach, scale=0.9), run_time=0.4)
-            self.sfx("rev", gain=-8, delay=0.3)
+            self.sfx("rev", gain=-8)          # 0.3 s idle, then the 0.6 s rev
             self.wait(0.3)
             # digits get there in 0.6 s, the needle lags far behind
             self.play(digits_rpm.animate.set_value(9000), tach.rpm.animate.set_value(3.2),
@@ -371,7 +371,7 @@ class LexusLFA(VoiceoverScene):
             self.clear(0.3)
             self.play(FadeIn(counter), FadeIn(rpm_l), run_time=0.3)
             self.wait(max(0.1, vo.duration * 0.55 - 0.3))
-            self.sfx("rev", gain=-10)
+            self.sfx("rev", gain=-10, delay=-0.3)   # skip the idle part
             self.play(rpm.animate.set_value(9000), run_time=0.6, rate_func=linear)
             counter.state["color"] = CRIMSON
             self.play(FadeIn(secs, scale=1.3), run_time=0.3)
@@ -431,10 +431,11 @@ class LexusLFA(VoiceoverScene):
             self.add(w)
             self.play(FadeIn(listen), run_time=0.4)
         self.sfx("rev", gain=-2)
+        self.play(amp.animate.set_value(0.2), run_time=0.3)            # idle
         self.play(amp.animate.set_value(1.1), run_time=0.6, rate_func=rate_functions.ease_in_quad)
-        self.wait(0.5)
-        self.play(amp.animate.set_value(0.05), run_time=1.4)
-        self.wait(0.4)
+        self.play(amp.animate.set_value(0.95), run_time=0.4, rate_func=there_and_back)   # limiter
+        self.play(amp.animate.set_value(0.05), run_time=1.5)
+        self.wait(0.3)
 
     # 5 ------------------------------------------------------------- flaws
     def flaws(self):

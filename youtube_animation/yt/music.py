@@ -159,16 +159,60 @@ def cinematic(seconds: float, out: Path, bpm: int = 76, drums=(None, None), seed
     return _write(mix, out)
 
 
-def engine_rev(out: Path, idle=1100, peak=9000, rise=0.6, hold=0.5, cylinders=10) -> Path:
-    """A high-revving V10: firing frequency sweeps from idle to peak RPM, then falls."""
-    total = rise + hold + 1.4
-    t = np.arange(int(total * SR)) / SR
-    rpm = np.where(t < rise, idle + (peak - idle) * (t / rise) ** 0.7,
-                   np.where(t < rise + hold, peak, idle + (peak - idle) * np.exp(-(t - rise - hold) * 2.2)))
-    f = rpm / 60 * cylinders / 2            # firing frequency of a 4-stroke engine
-    phase = 2 * np.pi * np.cumsum(f) / SR
-    tone = sum(np.sin(k * phase) / k ** 0.8 for k in range(1, 9))
-    tone = np.tanh(tone * 1.8)              # mechanical edge
-    rasp = np.random.default_rng(3).normal(0, 0.15, len(t)) * (rpm / peak)
-    env = np.minimum(1, t / 0.05) * np.where(t > total - 0.5, (total - t) / 0.5, 1)
-    return _write((tone + rasp) * env * (0.4 + 0.6 * rpm / peak), out)
+def engine_rev(out: Path, idle=1100, peak=9000, cylinders=10, seed=7) -> Path:
+    """Physically-inspired high-revving V10 (Lexus LFA-like character).
+
+    Every cylinder firing is an exhaust pulse; the pulse train goes through fixed exhaust
+    resonances (formants), so the pitch climbs while the timbre stays metallic. Sequence:
+    idle, 0.6 s rev to the limiter, limiter bounce, lift-off with a few overrun pops."""
+    rng = np.random.default_rng(seed)
+    t_idle, t_rise, t_lim, t_fall = 0.3, 0.6, 0.4, 1.5
+    total = t_idle + t_rise + t_lim + t_fall
+    n = int(total * SR)
+    t = np.arange(n) / SR
+    a, b, c = t_idle, t_idle + t_rise, t_idle + t_rise + t_lim
+    rise = np.clip((t - a) / t_rise, 0, 1) ** 0.65
+    rpm = np.where(t < a, idle + 60 * np.sin(2 * np.pi * 3 * t),
+          np.where(t < b, idle + (peak - idle) * rise,
+          np.where(t < c, peak - 350 * ((t - b) * 14 % 1),            # limiter bounce
+                   1300 + (peak - 1300) * np.exp(-(t - c) / 0.42))))
+    throttle = np.where(t < a, 0.25, np.where(t < b, 1.0,
+               np.where(t < c, np.where(((t - b) * 14 % 1) < 0.35, 0.15, 1.0), 0.12)))
+
+    # one exhaust pulse per firing: 5 per revolution for a 4-stroke V10
+    fires = rpm / 60 * cylinders / 2
+    count = np.floor(np.cumsum(fires) / SR).astype(int)
+    idx = np.flatnonzero(np.diff(count)) + 1
+    cyl_gain = rng.uniform(0.8, 1.2, cylinders)
+    train = np.zeros(n)
+    for k, i in enumerate(idx):
+        bank = 1.0 if k % 2 == 0 else 0.86                      # two banks sound slightly different
+        train[i] = throttle[i] * (0.45 + 0.55 * rpm[i] / peak) * cyl_gain[k % cylinders] * bank
+
+    # exhaust system resonances (formants)
+    kt = np.arange(int(0.014 * SR)) / SR
+    kernel = sum(amp * np.sin(2 * np.pi * f * kt) * np.exp(-kt * d)
+                 for f, amp, d in ((170, 1.0, 45), (480, 0.8, 80), (1150, 0.7, 150),
+                                   (2300, 0.45, 260), (3900, 0.25, 420)))
+    exhaust = np.convolve(train, kernel)[:n]
+
+    # intake howl: band-limited noise that follows throttle and rpm
+    noise = rng.normal(0, 1, n)
+    howl = _lowpass(noise, 0.35) - _lowpass(noise, 0.06)
+    howl *= throttle * (rpm / peak) ** 1.5 * 0.35
+    # a touch of valvetrain/gear whine at 2x crank speed
+    whine = np.sin(2 * np.pi * np.cumsum(rpm / 60 * 2) / SR) * 0.04 * (rpm / peak)
+    # overrun pops after lifting off
+    pops = np.zeros(n)
+    for p0 in rng.uniform(c + 0.1, c + 1.0, 5):
+        i = int(p0 * SR)
+        ln = int(0.03 * SR)
+        pops[i:i + ln] += rng.normal(0, 1, ln) * np.exp(-np.arange(ln) / SR * 120) * rng.uniform(0.6, 1.2)
+
+    mix = np.tanh((exhaust * 1.4 + howl + whine + pops) * 1.6)   # mechanical saturation
+    # small room: exponentially decaying noise as an impulse response
+    ir = rng.normal(0, 1, int(0.22 * SR)) * np.exp(-np.arange(int(0.22 * SR)) / SR * 18)
+    wet = np.convolve(mix, ir)[:n]
+    mix = mix + 0.12 * wet / max(1e-9, np.abs(wet).max())
+    env = np.minimum(1, t / 0.04) * np.clip((total - t) / 0.35, 0, 1)
+    return _write(mix * env, out)
