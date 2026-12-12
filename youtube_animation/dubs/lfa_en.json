@@ -1,0 +1,160 @@
+{
+ "name": "LexusLFA_en",
+ "voice": "en-US-BrianNeural",
+ "rate": "+4%",
+ "music": "synthwave",
+ "bpm": 100,
+ "music_db": -19,
+ "cuts": [
+  [
+   29.83,
+   35.93
+  ],
+  [
+   95.27,
+   101.37
+  ]
+ ],
+ "trim_end": 155.5,
+ "cover": [
+  0.05,
+  0.695,
+  0.95,
+  0.768
+ ],
+ "sub_chars": 60,
+ "lines": [
+  {
+   "t": 0.0,
+   "say": "This Toyota's engine revved so insanely fast that a regular needle tachometer just couldn't keep up."
+  },
+  {
+   "t": 6.62,
+   "say": "Nine thousand RPM, a naturally aspirated V10, and a sound that gives you goosebumps."
+  },
+  {
+   "t": 14.9,
+   "say": "But here's the craziest part. Toyota spent almost ten years developing this car, and built only five hundred of them.",
+   "sub": "But here's the craziest part. Toyota spent almost ten years developing this car, and built only 500 of them."
+  },
+  {
+   "t": 22.46,
+   "say": "It all started in the early two thousands. Engineers wanted a supercar that could take on Ferrari and Lamborghini.",
+   "sub": "It all started in the early 2000s. Engineers wanted a supercar that could take on Ferrari and Lamborghini."
+  },
+  {
+   "t": 35.93,
+   "say": "In 2005, they showed the LFA concept. But the engineers decided a regular aluminum body just wasn't good enough."
+  },
+  {
+   "t": 42.94,
+   "say": "So they switched to carbon fiber, and even developed their own technology to make it."
+  },
+  {
+   "t": 47.46,
+   "say": "And now, the best part: the engine. 4.8 liters, a naturally aspirated V10, 560 horsepower, and nine thousand RPM.",
+   "sub": "And now, the best part: the engine. 4.8 liters, a naturally aspirated V10, 560 hp and 9,000 RPM."
+  },
+  {
+   "t": 57.84,
+   "say": "It revved up so fast, they had to use a digital display for the tachometer."
+  },
+  {
+   "t": 63.74,
+   "say": "It looks like a normal needle, but inside, it's a screen."
+  },
+  {
+   "t": 67.56,
+   "say": "Yamaha helped build the engine, and Yamaha's musical instrument division helped tune its sound."
+  },
+  {
+   "t": 73.44,
+   "say": "That's why the LFA is famous for its insane scream."
+  },
+  {
+   "t": 77.34,
+   "say": "And no, that's not coming from speakers."
+  },
+  {
+   "t": 79.64,
+   "say": "But it wasn't a perfect car."
+  },
+  {
+   "t": 81.98,
+   "say": "Its single-clutch automated gearbox could shift pretty harshly."
+  },
+  {
+   "t": 86.92,
+   "say": "A surprising compromise for a supercar that cost hundreds of thousands of dollars."
+  },
+  {
+   "t": 91.42,
+   "say": "Still, the LFA was put through serious testing at the Nürburgring."
+  },
+  {
+   "t": 101.37,
+   "say": "And for true fans, there was the Nürburgring Package."
+  },
+  {
+   "t": 104.28,
+   "say": "More aero, a reworked suspension, and 571 horsepower.",
+   "sub": "More aero, a reworked suspension, and 571 hp."
+  },
+  {
+   "t": 109.78,
+   "say": "Only fifty were made.",
+   "sub": "Only 50 were made."
+  },
+  {
+   "t": 112.28,
+   "say": "Production started in December 2010, and ended in December 2012."
+  },
+  {
+   "t": 118.46,
+   "say": "In total, exactly five hundred cars were built.",
+   "sub": "In total, exactly 500 cars were built."
+  },
+  {
+   "t": 121.6,
+   "say": "Top speed: two hundred and two miles per hour.",
+   "sub": "Top speed: 202 mph (325 km/h)."
+  },
+  {
+   "t": 124.84,
+   "say": "Zero to sixty in about three point six seconds.",
+   "sub": "0-60 mph in about 3.6 seconds."
+  },
+  {
+   "t": 128.02,
+   "say": "And now, the big question."
+  },
+  {
+   "t": 129.72,
+   "say": "Why did Toyota spend so many years on this car, just to build five hundred of them?",
+   "sub": "Why did Toyota spend so many years on this car, just to build 500 of them?"
+  },
+  {
+   "t": 135.48,
+   "say": "Because the LFA was never about mass sales."
+  },
+  {
+   "t": 138.9,
+   "say": "It was a showcase of what Lexus can do when its engineers get total freedom."
+  },
+  {
+   "t": 144.4,
+   "say": "And bro, they clearly didn't hold back."
+  },
+  {
+   "t": 147.74,
+   "say": "Lexus LFA. Five hundred cars.",
+   "sub": "Lexus LFA. 500 cars."
+  },
+  {
+   "t": 150.32,
+   "say": "Almost ten years of development, and a V10 that still turns heads today."
+  }
+ ],
+ "sub_size": 10,
+ "sub_margin_v": 66
+}
