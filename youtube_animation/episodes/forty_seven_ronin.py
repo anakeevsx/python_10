@@ -334,12 +334,15 @@ class RoninPart(VoiceoverScene):
         if config.frame_width > config.frame_height:
             raise SystemExit("Render with --shorts: this series is vertical (9:16).")
         self.mutes = []
+        self.tense_windows, self._tense_from = [], None
         self.chrome()
+        self.tense_on()
         self.hook()
         self.story()
         self.ending()
         d0, d1 = self.drums
-        self.add_music("koto", gain=-15, drums=(d0, d1), mute=tuple(self.mutes), tension=1.0)
+        self.tense_off()
+        self.add_music("koto", gain=-15, mute=tuple(self.mutes), tension=1.0, tense=tuple(self.tense_windows))
         self.add_ambience("wind", gain=-30)
 
     def chrome(self):
@@ -353,6 +356,17 @@ class RoninPart(VoiceoverScene):
         scrim = rect(-2.4, 2.7, 2.4, 4.1, INK, opacity=0.6).set_z_index(9)
         self.header = VGroup(badge, series, title).set_z_index(10)
         self.add(scrim, self.header)
+
+    def tense_on(self):
+        """Tense music (heartbeat, drone, ticking, taiko) from now on."""
+        if self._tense_from is None:
+            self._tense_from = self.now
+
+    def tense_off(self):
+        """Back to the calm koto from now on."""
+        if self._tense_from is not None:
+            self.tense_windows.append((round(self._tense_from, 1), round(self.now, 1)))
+            self._tense_from = None
 
     def hook(self):
         """3-5 s cold open: 47 red silhouettes, a big symbol, a sword slash."""
@@ -412,6 +426,7 @@ class Part1TheSword(RoninPart):
         red_sun = sun(1.25, P(0, 1.6))
         edo = castle().scale(0.95).move_to(P(0, 0.4))
         year = txt("EDO, JAPAN · 1701", 30, INK, font=SANS).move_to(P(0, -1.2))
+        self.tense_off()
         with self.voiceover("Japan, 1701. Inside the Shogun's castle, drawing a sword was a crime punishable "
                             "by death.", rate="+8%") as vo:
             self.add(bg)
@@ -425,6 +440,7 @@ class Part1TheSword(RoninPart):
         names = VGroup(txt("LORD ASANO", 22, SNOW, font=SANS).next_to(asano, DOWN, buff=0.12),
                        txt("KIRA", 22, SNOW, font=SANS).next_to(kira, DOWN, buff=0.12))
         blade = katana(1.0).scale(0.9).rotate(0.6).move_to(P(-0.45, 0.25))
+        self.tense_on()
         with self.voiceover("Lord Asano knew that. He drew it anyway.", rate="+4%") as vo:
             self.clear(0.4)
             self.add(hall)
@@ -456,6 +472,7 @@ class Part1TheSword(RoninPart):
                        rect(-0.04, 0.66, 0.04, 0.8, INK))
         petals = sakura()
         same_day = txt("THE SAME DAY", 30, VERMILION, font=SANS).move_to(P(0, 2.3))
+        self.tense_off()
         with self.voiceover("That same day, Asano was ordered to take his own life.", rate="+2%") as vo:
             self.clear(0.4)
             self.add(bg.copy())
@@ -501,6 +518,7 @@ class Part1TheSword(RoninPart):
             leaving = [r for i, r in enumerate(crowd) if i % 6 != 0]
             self.play(*[r.animate.set_opacity(0.12) for r in leaving], run_time=vo.duration * 0.8)
         stay = VGroup(*[r for i, r in enumerate(crowd) if i % 6 == 0])
+        self.tense_on()
         with self.voiceover("But forty-seven did not.", rate="-4%", sub="But 47 did not.") as vo:
             self.play(stay.animate.set_color(VERMILION), run_time=0.6)
             self.sfx("taiko", gain=-6)
@@ -550,6 +568,7 @@ class Part2TheLongGame(RoninPart):
         drink = sake().scale(1.1).move_to(P(1.1, -0.9))
         kyoto = txt("KYOTO · PLEASURE QUARTER", 24, GOLD, font=SANS).move_to(P(0, 1.35))
         fit(kyoto)
+        self.tense_off()
         with self.voiceover("Oishi, the proud chief of Asano's samurai, was drinking. Every night. In the "
                             "pleasure houses of Kyoto.") as vo:
             self.clear(0.4)
@@ -590,6 +609,7 @@ class Part2TheLongGame(RoninPart):
                                            (1.0, -0.6, 0.9, 1.0))],
                       txt("KIRA'S HOUSE", 20, INK, font=SANS).move_to(P(0, 1.42)))
         swords = VGroup(*[katana(1.1).scale(0.7).rotate(a).move_to(P(x, -1.75)) for x, a in ((-0.9, 0.2), (0.9, -0.2))])
+        self.tense_on()
         with self.voiceover("Meanwhile, the others quietly bought weapons, and studied the layout of Kira's house.") as vo:
             self.clear(0.4)
             bg = paper()
@@ -605,6 +625,7 @@ class Part2TheLongGame(RoninPart):
                         txt("“NO THREAT.”", 28, VERMILION, font=SANS).move_to(P(0, -0.45))).move_to(P(0, 1.0))
         guards = VGroup(*[samurai("#3B3B44", "#3B3B44").scale(0.45).move_to(P(x, -1.62), aligned_edge=DOWN)
                           for x in (-1.7, -1.1, 1.1, 1.7)])
+        self.tense_off()
         with self.voiceover("The spies reported back: no threat. Slowly, Kira's guard relaxed.") as vo:
             self.clear(0.3)
             dark = backdrop(INDIGO)
@@ -626,6 +647,7 @@ class Part2TheLongGame(RoninPart):
         when = txt("12TH MONTH · 1702", 28, SNOW, font=SANS).move_to(P(0, 2.3))
         armor = VGroup(*[samurai(INK, raid=True).scale(0.55).move_to(P(x, -1.6), aligned_edge=DOWN)
                          for x in np.linspace(-1.8, 1.8, 7)])
+        self.tense_on()
         with self.voiceover("Then, on a freezing winter night, with snow covering Edo...", rate="+0%") as vo:
             self.clear(0.4)
             sky = night()
@@ -744,6 +766,7 @@ class Part3TheSnowNight(RoninPart):
         load = bundle().scale(0.6).next_to(walkers[-1], UP, buff=0.05)
         dawn = VGroup(backdrop("#E9B07A"), rect(-2.5, -4.2, 2.5, 0.2, "#F1D3A8", opacity=0.7))
         temple = txt("SENGAKU-JI TEMPLE", 24, INK, font=SANS).move_to(P(0, 2.2))
+        self.tense_off()
         with self.voiceover("At sunrise, they carried his head to their master's grave.") as vo:
             self.clear(0.3)
             self.add(dawn)

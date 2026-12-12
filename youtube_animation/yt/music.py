@@ -121,6 +121,14 @@ def cinematic(seconds: float, out: Path, bpm: int = 76, drums=(None, None), seed
     bar = 4 * beat
     d0 = drums[0] if drums[0] is not None else seconds + 1
     d1 = drums[1] if drums[1] is not None else seconds + 1
+    if tense:
+        d0, d1 = 0.0, seconds + 1
+    env = np.ones(n)
+    if tense:
+        env = np.zeros(n)
+        for a, b in tense:
+            env = np.maximum(env, np.clip(np.minimum(t - a + 1.0, b - t + 1.0), 0, 1))
+    drum = np.zeros(n)
     t_bar = np.arange(int(bar * SR)) / SR
     for b in range(int(np.ceil(seconds / bar))):
         chord = progression[b % len(progression)]
@@ -237,11 +245,13 @@ def _koto_note(f, length, rng):
 
 
 def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int = 4, mute=(),
-         tension: float = 0.0) -> Path:
+         tension: float = 0.0, tense=()) -> Path:
     """Japanese-flavoured score: koto melody on the 'in' scale over a soft drone; taiko drums
     join between drums[0] and drums[1] seconds. mute: silent windows, as in cinematic().
     tension 0..1 adds a heartbeat pulse, a dissonant tremolo drone that slowly swells, and
-    a ticking rim shot: background unease for thrillers."""
+    a ticking rim shot: background unease for thrillers.
+    tense: ((start, end), ...) windows. When given, the tension layers AND the taiko play only
+    inside them (with 1 s fades), so calm moments stay calm and tense ones hit harder."""
     rng = np.random.default_rng(seed)
     n = int(seconds * SR)
     mix = np.zeros(n)
@@ -264,6 +274,14 @@ def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int
             mix[s:s + len(note)] += 0.5 * _koto_note(f * 2, 2.2, rng)[:max(0, n - s)]
     d0 = drums[0] if drums[0] is not None else seconds + 1
     d1 = drums[1] if drums[1] is not None else seconds + 1
+    if tense:
+        d0, d1 = 0.0, seconds + 1
+    env = np.ones(n)
+    if tense:
+        env = np.zeros(n)
+        for a, b in tense:
+            env = np.maximum(env, np.clip(np.minimum(t - a + 1.0, b - t + 1.0), 0, 1))
+    drum = np.zeros(n)
     pattern = (1.0, 0, 0, 0.5, 0, 0.7, 0, 0)          # taiko: don ... do-don
     for k in range(int(seconds / (beat / 2))):
         tk = k * beat / 2
@@ -273,7 +291,9 @@ def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int
             tt = np.arange(int(1.2 * SR)) / SR
             body = np.sin(2 * np.pi * (52 + 45 * np.exp(-tt * 18)) * tt) * np.exp(-tt * 3.2)
             slap = rng.normal(0, 1, len(tt)) * np.exp(-tt * 45) * 0.25
-            mix[s:s + len(tt)] += ((body + slap) * 0.45 * hit)[:max(0, n - s)]
+            drum[s:s + len(tt)] += ((body + slap) * 0.45 * hit)[:max(0, n - s)]
+    mix += drum * env
+    ten = np.zeros(n)
     if tension > 0:
         # heartbeat: lub-dub on every beat
         for k in range(int(seconds / beat)):
@@ -281,18 +301,19 @@ def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int
                 s = int((k * beat + off) * SR)
                 tt = np.arange(int(0.35 * SR)) / SR
                 thump = np.sin(2 * np.pi * (45 + 25 * np.exp(-tt * 30)) * tt) * np.exp(-tt * 12)
-                mix[s:s + len(tt)] += (thump * 0.22 * g * tension)[:max(0, n - s)]
+                ten[s:s + len(tt)] += (thump * 0.22 * g * tension)[:max(0, n - s)]
         # dissonant tremolo drone (minor second E/F), swelling in 8-bar waves
         swell = 0.55 + 0.45 * np.sin(2 * np.pi * t / (beat * 32) - np.pi / 2)
         trem = 0.6 + 0.4 * np.sin(2 * np.pi * 7.5 * t)
         drone2 = (_saw(freq("E", 3), t, 5) + 0.8 * _saw(freq("F", 3), t, 5)) * trem * swell
-        mix += drone2 * 0.03 * tension
+        ten += drone2 * 0.03 * tension
         # dry ticking rim on the off-beats: a clock that will not stop
         for k in range(int(seconds / beat)):
             s = int((k * beat + beat / 2) * SR)
             tt = np.arange(int(0.03 * SR)) / SR
             tick = rng.normal(0, 1, len(tt)) * np.exp(-tt * 300)
-            mix[s:s + len(tt)] += (np.diff(np.concatenate([[0], tick])) * 0.12 * tension)[:max(0, n - s)]
+            ten[s:s + len(tt)] += (np.diff(np.concatenate([[0], tick])) * 0.12 * tension)[:max(0, n - s)]
+    mix += ten * env
     mix = _lowpass(mix, 0.5)
     mix *= _env(n, 1.0, 3.5)
     gain = np.ones(n)
