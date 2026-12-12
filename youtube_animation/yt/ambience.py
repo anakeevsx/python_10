@@ -12,6 +12,9 @@ RECIPES = {
             "tremolo=f=0.15:d=0.25",
     # low room tone for indoor scenes
     "room": "anoisesrc=color=brown:amplitude=0.4:seed=3,lowpass=f=300",
+    # winter wind: hollow, slowly gusting
+    "wind": "anoisesrc=color=pink:amplitude=0.6:seed=21,bandpass=f=500:w=400,"
+            "tremolo=f=0.12:d=0.6",
     # spacecraft cabin: low fan hum
     "hum": "anoisesrc=color=brown:amplitude=0.5:seed=11,lowpass=f=220,"
            "tremolo=f=0.3:d=0.15",
@@ -47,6 +50,12 @@ SFX = {
     "whoosh": ("anoisesrc=color=pink:amplitude=0.6:seed=2:d=1.2", "bandpass=f=900:w=600,"
                "afade=t=in:d=0.5,afade=t=out:st=0.6:d=0.6"),
     "click": ("aevalsrc='0.6*(random(0)*2-1)*exp(-80*t)':d=0.08", "highpass=f=800"),
+    "sword": ("aevalsrc='0.35*sin(2*PI*(2600+1800*t)*t)*exp(-3.5*t)+0.25*sin(2*PI*5300*t)*exp(-5*t)"
+              "+0.4*(random(0)*2-1)*exp(-25*t)':d=1.6", "highpass=f=1200"),
+    "taiko": ("aevalsrc='0.95*sin(2*PI*(50+45*exp(-t*18))*t)*exp(-2.8*t)+0.3*(random(0)*2-1)*exp(-40*t)':d=1.8",
+              "lowpass=f=900"),
+    "bell": ("aevalsrc='0.45*sin(2*PI*196*t)*exp(-0.5*t)+0.3*sin(2*PI*523*t)*exp(-0.8*t)"
+             "+0.18*sin(2*PI*884*t)*exp(-1.2*t)+0.1*sin(2*PI*1290*t)*exp(-1.8*t)':d=7", "lowpass=f=3000"),
 }
 
 

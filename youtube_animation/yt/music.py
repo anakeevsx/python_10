@@ -221,3 +221,59 @@ def engine_rev(out: Path, idle=1100, peak=9000, cylinders=10, seed=7, t_rise=0.6
     mix = mix + 0.12 * wet / max(1e-9, np.abs(wet).max())
     env = np.minimum(1, t / 0.04) * np.clip((total - t) / 0.35, 0, 1)
     return _write(mix * env, out)
+
+
+IN_SCALE = (("E", 4), ("F", 4), ("A", 4), ("B", 4), ("C", 5), ("E", 5), ("F", 5), ("A", 5))
+
+
+def _koto_note(f, length, rng):
+    """Plucked string: bright attack, upper harmonics die first, tiny pitch drop."""
+    t = np.arange(int(length * SR)) / SR
+    bend = 1 + 0.006 * np.exp(-t * 25)
+    phase = 2 * np.pi * f * np.cumsum(bend) / SR
+    tone = sum(np.sin(k * phase) * np.exp(-t * (2.2 + 1.6 * k)) / k ** 0.7 for k in range(1, 7))
+    pick = rng.normal(0, 1, len(t)) * np.exp(-t * 180) * 0.15
+    return (tone + pick) * 0.11
+
+
+def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int = 4, mute=()) -> Path:
+    """Japanese-flavoured score: koto melody on the 'in' scale over a soft drone; taiko drums
+    join between drums[0] and drums[1] seconds. mute: silent windows, as in cinematic()."""
+    rng = np.random.default_rng(seed)
+    n = int(seconds * SR)
+    mix = np.zeros(n)
+    beat = 60 / bpm
+    t = np.arange(n) / SR
+    drone = (np.sin(2 * np.pi * freq("E", 2) * t) + 0.6 * np.sin(2 * np.pi * freq("B", 2) * t)
+             + 0.3 * np.sin(2 * np.pi * freq("E", 3) * t)) * (0.8 + 0.2 * np.sin(2 * np.pi * 0.07 * t))
+    mix += drone * 0.035
+    # melody: a phrase of 8 eighth-notes per bar, walking the scale, with rests
+    idx = 3
+    for k in range(int(seconds / (beat / 2))):
+        if rng.random() < 0.38:                      # rests make it breathe
+            continue
+        idx = int(np.clip(idx + rng.choice([-2, -1, -1, 1, 1, 2]), 0, len(IN_SCALE) - 1))
+        f = freq(*IN_SCALE[idx])
+        s = int(k * beat / 2 * SR)
+        note = _koto_note(f, 2.2, rng)
+        mix[s:s + len(note)] += note[:max(0, n - s)]
+        if rng.random() < 0.15:                      # occasional octave doubling
+            mix[s:s + len(note)] += 0.5 * _koto_note(f * 2, 2.2, rng)[:max(0, n - s)]
+    d0 = drums[0] if drums[0] is not None else seconds + 1
+    d1 = drums[1] if drums[1] is not None else seconds + 1
+    pattern = (1.0, 0, 0, 0.5, 0, 0.7, 0, 0)          # taiko: don ... do-don
+    for k in range(int(seconds / (beat / 2))):
+        tk = k * beat / 2
+        hit = pattern[k % len(pattern)]
+        if hit and d0 <= tk < d1:
+            s = int(tk * SR)
+            tt = np.arange(int(1.2 * SR)) / SR
+            body = np.sin(2 * np.pi * (52 + 45 * np.exp(-tt * 18)) * tt) * np.exp(-tt * 3.2)
+            slap = rng.normal(0, 1, len(tt)) * np.exp(-tt * 45) * 0.25
+            mix[s:s + len(tt)] += ((body + slap) * 0.45 * hit)[:max(0, n - s)]
+    mix = _lowpass(mix, 0.5)
+    mix *= _env(n, 2.0, 3.5)
+    gain = np.ones(n)
+    for a, b in mute:
+        gain *= np.clip(np.maximum(a - t, t - b) / 0.25, 0, 1)
+    return _write(mix * gain, out)
