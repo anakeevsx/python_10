@@ -236,9 +236,12 @@ def _koto_note(f, length, rng):
     return (tone + pick) * 0.11
 
 
-def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int = 4, mute=()) -> Path:
+def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int = 4, mute=(),
+         tension: float = 0.0) -> Path:
     """Japanese-flavoured score: koto melody on the 'in' scale over a soft drone; taiko drums
-    join between drums[0] and drums[1] seconds. mute: silent windows, as in cinematic()."""
+    join between drums[0] and drums[1] seconds. mute: silent windows, as in cinematic().
+    tension 0..1 adds a heartbeat pulse, a dissonant tremolo drone that slowly swells, and
+    a ticking rim shot: background unease for thrillers."""
     rng = np.random.default_rng(seed)
     n = int(seconds * SR)
     mix = np.zeros(n)
@@ -271,8 +274,27 @@ def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int
             body = np.sin(2 * np.pi * (52 + 45 * np.exp(-tt * 18)) * tt) * np.exp(-tt * 3.2)
             slap = rng.normal(0, 1, len(tt)) * np.exp(-tt * 45) * 0.25
             mix[s:s + len(tt)] += ((body + slap) * 0.45 * hit)[:max(0, n - s)]
+    if tension > 0:
+        # heartbeat: lub-dub on every beat
+        for k in range(int(seconds / beat)):
+            for off, g in ((0.0, 1.0), (0.18, 0.6)):
+                s = int((k * beat + off) * SR)
+                tt = np.arange(int(0.35 * SR)) / SR
+                thump = np.sin(2 * np.pi * (45 + 25 * np.exp(-tt * 30)) * tt) * np.exp(-tt * 12)
+                mix[s:s + len(tt)] += (thump * 0.22 * g * tension)[:max(0, n - s)]
+        # dissonant tremolo drone (minor second E/F), swelling in 8-bar waves
+        swell = 0.55 + 0.45 * np.sin(2 * np.pi * t / (beat * 32) - np.pi / 2)
+        trem = 0.6 + 0.4 * np.sin(2 * np.pi * 7.5 * t)
+        drone2 = (_saw(freq("E", 3), t, 5) + 0.8 * _saw(freq("F", 3), t, 5)) * trem * swell
+        mix += drone2 * 0.03 * tension
+        # dry ticking rim on the off-beats: a clock that will not stop
+        for k in range(int(seconds / beat)):
+            s = int((k * beat + beat / 2) * SR)
+            tt = np.arange(int(0.03 * SR)) / SR
+            tick = rng.normal(0, 1, len(tt)) * np.exp(-tt * 300)
+            mix[s:s + len(tt)] += (np.diff(np.concatenate([[0], tick])) * 0.12 * tension)[:max(0, n - s)]
     mix = _lowpass(mix, 0.5)
-    mix *= _env(n, 2.0, 3.5)
+    mix *= _env(n, 1.0, 3.5)
     gain = np.ones(n)
     for a, b in mute:
         gain *= np.clip(np.maximum(a - t, t - b) / 0.25, 0, 1)

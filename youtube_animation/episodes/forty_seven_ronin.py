@@ -318,12 +318,16 @@ class RoninPart(VoiceoverScene):
     part = 0
     title = ""
     next_title: str | None = None
-    drums = (None, None)
+    drums = (0.0, None)          # taiko from the very first second: tension all the way
+    hook_say = ""                # cold open: the most gripping line, before the story starts
+    hook_sub: str | None = None
+    hook_big = "47"              # big symbol of the hook (number or kanji)
+    hook_label = ""
 
     def voiceover(self, text, **kw):
         kw.setdefault("voice", VOICE)
-        kw.setdefault("rate", "+12%")
-        kw.setdefault("pad", 0.35)
+        kw.setdefault("rate", "+16%")
+        kw.setdefault("pad", 0.3)
         return super().voiceover(text, **kw)
 
     def construct(self):
@@ -331,10 +335,11 @@ class RoninPart(VoiceoverScene):
             raise SystemExit("Render with --shorts: this series is vertical (9:16).")
         self.mutes = []
         self.chrome()
+        self.hook()
         self.story()
         self.ending()
         d0, d1 = self.drums
-        self.add_music("koto", gain=-16, drums=(d0, d1), mute=tuple(self.mutes))
+        self.add_music("koto", gain=-15, drums=(d0, d1), mute=tuple(self.mutes), tension=1.0)
         self.add_ambience("wind", gain=-30)
 
     def chrome(self):
@@ -348,6 +353,31 @@ class RoninPart(VoiceoverScene):
         scrim = rect(-2.4, 2.7, 2.4, 4.1, INK, opacity=0.6).set_z_index(9)
         self.header = VGroup(badge, series, title).set_z_index(10)
         self.add(scrim, self.header)
+
+    def hook(self):
+        """3-5 s cold open: 47 red silhouettes, a big symbol, a sword slash."""
+        dark = backdrop(INK)
+        crowd = ronin_crowd(47, 8, VERMILION).scale(0.7).move_to(P(0, -0.9)).set_opacity(0.3)
+        if self.hook_big.isdigit():
+            big = txt(self.hook_big, 170, VERMILION, font=SERIF)
+        else:
+            big = kanji(self.hook_big, 230, VERMILION)
+        big.move_to(P(0, 1.2))
+        label = txt(self.hook_label, 30, SNOW, font=SANS).next_to(big, DOWN, buff=0.15) if self.hook_label else VGroup()
+        slash = Line(P(-2.4, 2.6), P(2.4, -0.6), stroke_color=SNOW, stroke_width=8)
+        with self.voiceover(self.hook_say, rate="+14%", sub=self.hook_sub) as vo:
+            self.add(dark)
+            self.sfx("taiko", gain=-3)
+            self.play(FadeIn(big, scale=1.6), LaggedStart(*[FadeIn(r) for r in crowd], lag_ratio=0.01),
+                      run_time=0.8)
+            if self.hook_label:
+                self.play(FadeIn(label, shift=UP * 0.15), run_time=0.3)
+            self.wait(max(0.1, vo.duration * 0.6 - 1.1))
+            self.sfx("sword", gain=-6)
+            self.play(Create(slash), big.animate.set_color(SNOW), run_time=0.15)
+            self.play(FadeOut(slash), big.animate.set_color(VERMILION), crowd.animate.set_opacity(0.6),
+                      run_time=max(0.3, vo.duration * 0.4 - 0.15))
+        self.clear(0.3)
 
     def clear(self, run_time=0.4, keep=()):
         keep_ids = {id(m) for m in keep}
@@ -373,7 +403,9 @@ class RoninPart(VoiceoverScene):
 # ======================================================================== PART 1
 class Part1TheSword(RoninPart):
     part, title, next_title = 1, "THE SWORD", "THE LONG GAME"
-    drums = (None, None)
+    hook_say = "Forty-seven samurai. One target. And a revenge... that took two years."
+    hook_sub = "47 samurai. One target. And a revenge... that took two years."
+    hook_big, hook_label = "47", "SAMURAI"
 
     def story(self):
         bg = paper()
@@ -492,6 +524,8 @@ class Part1TheSword(RoninPart):
 # ======================================================================== PART 2
 class Part2TheLongGame(RoninPart):
     part, title, next_title = 2, "THE LONG GAME", "THE SNOW NIGHT"
+    hook_say = "They waited two years to kill one man. And to fool him, their leader had to destroy his own name."
+    hook_big, hook_label = "忍", "PATIENCE"
 
     def story(self):
         house = mansion(snow=False).scale(0.95).move_to(P(0, 0.35))
@@ -608,13 +642,15 @@ class Part2TheLongGame(RoninPart):
 # ======================================================================== PART 3
 class Part3TheSnowNight(RoninPart):
     part, title, next_title = 3, "THE SNOW NIGHT", None
+    hook_say = "Two years of waiting. Forty-seven samurai. And tonight... they finally take their revenge."
+    hook_sub = "Two years of waiting. 47 samurai. And tonight... they finally take their revenge."
+    hook_big, hook_label = "仇", "REVENGE"
 
     def voiceover(self, text, **kw):
-        kw.setdefault("rate", "+16%")
+        kw.setdefault("rate", "+19%")
         return super().voiceover(text, **kw)
 
     def story(self):
-        self.drums = (0.0, None)
         snow = snowfall(80)
         house = mansion().scale(0.95).move_to(P(0, 0.35))
         sky = night()
