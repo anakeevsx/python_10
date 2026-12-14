@@ -54,6 +54,10 @@ SFX = {
               "+0.4*(random(0)*2-1)*exp(-25*t)':d=1.6", "highpass=f=1200"),
     "taiko": ("aevalsrc='0.95*sin(2*PI*(50+45*exp(-t*18))*t)*exp(-2.8*t)+0.3*(random(0)*2-1)*exp(-40*t)':d=1.8",
               "lowpass=f=900"),
+    "clash": ("aevalsrc='0.4*sin(2*PI*1870*t)*exp(-9*t)+0.3*sin(2*PI*2930*t)*exp(-12*t)+0.25*sin(2*PI*4410*t)*exp(-15*t)"
+              "+0.5*(random(0)*2-1)*exp(-35*t)':d=1.0", "highpass=f=600"),
+    "arrows": ("aevalsrc='0.5*(random(0)*2-1)*(0.5+0.5*sin(2*PI*9*t))*exp(-0.8*t)':d=2.5",
+               "bandpass=f=2500:w=2000,afade=t=in:d=0.3"),
     "bell": ("aevalsrc='0.45*sin(2*PI*196*t)*exp(-0.5*t)+0.3*sin(2*PI*523*t)*exp(-0.8*t)"
              "+0.18*sin(2*PI*884*t)*exp(-1.2*t)+0.1*sin(2*PI*1290*t)*exp(-1.8*t)':d=7", "lowpass=f=3000"),
 }

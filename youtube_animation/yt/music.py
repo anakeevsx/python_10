@@ -320,3 +320,53 @@ def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int
     for a, b in mute:
         gain *= np.clip(np.maximum(a - t, t - b) / 0.25, 0, 1)
     return _write(mix * gain, out)
+
+
+def epic(seconds: float, out: Path, bpm: int = 84, tense=(), mute=(), seed: int = 6,
+         progression=(("D", "F", "A"), ("A#", "D", "F"), ("F", "A", "C"), ("C", "E", "G"))) -> Path:
+    """Epic battle score in D minor: dark pads and low swells always; inside the `tense`
+    windows a driving string ostinato, brass hits and war drums join (1 s fades)."""
+    rng = np.random.default_rng(seed)
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    beat = 60 / bpm
+    bar = 4 * beat
+    calm = np.zeros(n)
+    war = np.zeros(n)
+    t_bar = np.arange(int(bar * SR)) / SR
+    for b in range(int(np.ceil(seconds / bar))):
+        chord = progression[b % len(progression)]
+        s0 = int(b * bar * SR)
+        m = min(n, s0 + len(t_bar)) - s0
+        pad = sum(np.sin(2 * np.pi * freq(c, 3) * t_bar * d) for c in chord for d in (0.995, 1.005))
+        low = _saw(freq(chord[0], 2), t_bar, 6)
+        calm[s0:s0 + m] += ((pad * 0.05 + low * 0.04) * _env(len(t_bar), 1.0, 1.0))[:m]
+        # ostinato: sixteenth notes on root/fifth, strings-like saws
+        for k in range(16):
+            s = s0 + int(k * beat / 4 * SR)
+            if s >= n:
+                break
+            f = freq(chord[0], 3) if k % 4 != 2 else freq(chord[2], 3)
+            tt = np.arange(int(beat / 4 * SR * 0.9)) / SR
+            war[s:s + len(tt)] += (_saw(f, tt, 6) * np.exp(-tt * 9) * 0.06)[:n - s]
+        # brass hit on the downbeat
+        tt = np.arange(int(1.4 * SR)) / SR
+        brass = (_saw(freq(chord[0], 2), tt, 8) + _saw(freq(chord[2], 2), tt, 8)) * np.minimum(1, tt / 0.05) * np.exp(-tt * 1.6)
+        war[s0:s0 + len(tt)] += (brass * 0.06)[:max(0, n - s0)]
+        # war drums: boom . . boom boom . boom .
+        for k, g in ((0, 1.0), (3, 0.6), (4, 0.9), (6, 0.7), (8, 1.0), (11, 0.6), (12, 0.9), (14, 0.8)):
+            s = s0 + int(k * beat / 2 * SR)
+            tt = np.arange(int(0.9 * SR)) / SR
+            body = np.sin(2 * np.pi * (48 + 50 * np.exp(-tt * 20)) * tt) * np.exp(-tt * 4)
+            slap = rng.normal(0, 1, len(tt)) * np.exp(-tt * 50) * 0.3
+            war[s:s + len(tt)] += ((body + slap) * 0.4 * g)[:max(0, n - s)]
+    env = np.zeros(n)
+    for a, b in tense:
+        env = np.maximum(env, np.clip(np.minimum(t - a + 1.0, b - t + 1.0), 0, 1))
+    mix = calm + war * env
+    mix = _lowpass(mix, 0.45)
+    mix *= _env(n, 1.0, 3.5)
+    gain = np.ones(n)
+    for a, b in mute:
+        gain *= np.clip(np.maximum(a - t, t - b) / 0.25, 0, 1)
+    return _write(mix * gain, out)
