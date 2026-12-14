@@ -1,0 +1,9 @@
+.venv/
+.cache/
+media/
+output/
+__pycache__/
+music/*
+!music/.gitkeep
+sounds/*
+!sounds/README.md
