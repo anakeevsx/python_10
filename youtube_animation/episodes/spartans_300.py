@@ -219,7 +219,7 @@ class Spartans300(VoiceoverScene):
 
     def voiceover(self, text, **kw):
         kw.setdefault("voice", VOICE)
-        kw.setdefault("rate", "+20%")
+        kw.setdefault("rate", "+24%")
         kw.setdefault("pad", 0.3)
         return super().voiceover(text, **kw)
 
@@ -237,7 +237,7 @@ class Spartans300(VoiceoverScene):
         self.last_stand()
         self.legacy()
         self.tense_off()
-        self.add_music("epic", gain=-14, tense=tuple(self.tense_windows), mute=tuple(self.mutes))
+        self.add_music("epic", gain=-14, tense=tuple(self.tense_windows), mute=tuple(self.mutes), fade_in=0.05)
 
     # helpers -----------------------------------------------------------------
     def tense_on(self):
@@ -257,20 +257,48 @@ class Spartans300(VoiceoverScene):
 
     # 0 hook ------------------------------------------------------------------
     def hook(self):
-        bg = backdrop(BLACK)
-        big = txt("300", 200, RED).move_to(P(0, 2.0))
-        wall = shield_wall(6, -1.4, -0.9, 0.56)
-        horde = persian_horde(3, 9, -2.1, -1.6, 0.52, 0.3, 0.3).set_opacity(0.0)
-        with self.voiceover("Three hundred men. Against an empire.", rate="+8%", sub="300 men. Against an empire.") as vo:
-            self.add(bg)
-            self.sfx("taiko", gain=-3)
-            self.play(FadeIn(big, scale=1.6), run_time=0.6)
-            self.play(LaggedStart(*[FadeIn(s, shift=UP * 0.2) for s in wall], lag_ratio=0.1),
-                      run_time=max(0.5, vo.duration - 0.6))
-        with self.voiceover("They knew they would die... and they stayed anyway.", rate="+4%") as vo:
-            self.sfx("clash", gain=-6)
-            self.play(big.animate.set_color(CREAM), run_time=0.15)
-            self.play(big.animate.set_color(RED), run_time=max(0.4, vo.duration - 0.15))
+        """In medias res: the last dawn. A full picture on frame 1 and drums from second 0."""
+        sky = backdrop("#2A0F0A")
+        sun_ = VGroup(glow(P(0.6, -0.7), RED, (1.2, 2.0, 3.0), (0.35, 0.15, 0.06)),
+                      Circle(radius=0.9, fill_color=RED, fill_opacity=1, stroke_width=0).move_to(P(0.6, -0.7)))
+        hill = Ellipse(width=6.5, height=2.2, fill_color=BLACK, fill_opacity=1, stroke_width=0).move_to(P(0, -2.1))
+        men = VGroup(*[hoplite(1, spear_angle=0.35).scale(0.55).move_to(P(x, -1.25), aligned_edge=DOWN)
+                       for x in (-1.95, -1.45, -0.95, -0.45)])
+        when = txt("AUGUST, 480 BC", 28, CREAM, font=SANS).move_to(P(0, 3.25))
+        day = txt("DAY 3. DAWN.", 48, RED).move_to(P(0, 2.55))
+        self.add(sky, sun_, hill, men, when)          # frame 1 is already a picture
+        self.sfx("taiko", gain=-1)
+        self.sfx("clash", gain=-8, delay=0.15)
+        with self.voiceover("August, four eighty B C. The third morning.", rate="+6%",
+                            sub="August, 480 BC. The third morning.") as vo:
+            self.play(FadeIn(day, scale=1.4), sun_.animate.shift(UP * 0.45), run_time=max(0.6, vo.duration))
+        path = ParametricFunction(lambda t: P(-2.2 + 1.9 * t, 2.0 - 1.6 * t + 0.2 * np.sin(9 * t)), t_range=[0, 1, 0.02])
+        dots = VGroup(*[Dot(path.point_from_proportion(a), radius=0.035, color=CREAM) for a in np.linspace(0, 1, 18)])
+        behind = fit(txt("BEHIND: A TRAITOR'S PATH", 22, CREAM, font=SANS), 4.0).move_to(P(0, 2.55))
+        front = fit(txt("IN FRONT: AN EMPIRE", 24, CREAM, font=SANS), 2.9)
+        front.move_to(P(2.1, 0.9), aligned_edge=RIGHT)
+        horde = persian_horde(3, 7, 0.35, -1.75, 0.27, 0.27, 0.24)
+        for h in horde:
+            h.set_opacity(0)
+        with self.voiceover("Behind them, a traitor's path. In front, the largest army the world had ever seen.",
+                            rate="+10%") as vo:
+            self.play(FadeOut(day), FadeIn(behind), LaggedStart(*[FadeIn(d) for d in dots], lag_ratio=0.05),
+                      run_time=vo.duration * 0.4)
+            self.add(horde)
+            self.play(LaggedStart(*[h.animate.set_opacity(1) for h in horde], lag_ratio=0.02), FadeIn(front),
+                      run_time=max(0.5, vo.duration * 0.6))
+        big = txt("300", 180, RED).move_to(P(0, 1.5))
+        with self.voiceover("Three hundred Spartans had one last choice... and they made it.", rate="+6%",
+                            sub="300 Spartans had one last choice... and they made it.") as vo:
+            self.play(FadeOut(VGroup(dots, behind, front, when)), FadeIn(big, scale=1.6), run_time=0.5)
+            self.wait(max(0.1, vo.duration * 0.6 - 0.5))
+            self.sfx("clash", gain=-4)
+            self.play(big.animate.set_color(CREAM), men.animate.shift(RIGHT * 0.25), run_time=0.12)
+            self.play(big.animate.set_color(RED), run_time=max(0.3, vo.duration * 0.4 - 0.12))
+        back = fit(txt("HOW DID IT COME TO THIS?", 34, CREAM, font=SANS)).move_to(P(0, 1.0))
+        with self.voiceover("How did it come to this? Let's go back.", rate="+8%") as vo:
+            self.clear(0.3)
+            self.play(FadeIn(back, shift=UP * 0.2), run_time=max(0.4, vo.duration * 0.8))
         self.clear(0.3)
 
     # 1 invasion --------------------------------------------------------------
@@ -298,8 +326,8 @@ class Spartans300(VoiceoverScene):
         today = txt("HISTORIANS TODAY: A FEW HUNDRED THOUSAND", 22, RED, font=SANS)
         fit(today).move_to(P(0, 0.6))
         horde = persian_horde(5, 14, -2.2, -1.75, 0.33, 0.33, 0.26)
-        with self.voiceover("Ancient writers claimed millions. Historians today think a few hundred thousand. "
-                            "Either way, far more than Greece could stop.", rate="+12%") as vo:
+        with self.voiceover("Ancient writers claimed millions. Historians today think a few hundred thousand.",
+                            rate="+16%") as vo:
             self.clear(0.3)
             bg2 = vase_bg()
             self.add(bg2)
@@ -361,6 +389,43 @@ class Spartans300(VoiceoverScene):
             self.wait(max(0.1, vo.duration * 0.55 - 1.4))
             self.play(Create(narrow), run_time=0.5)
             self.play(Indicate(narrow, color=RED, scale_factor=1.1), run_time=max(0.4, vo.duration * 0.45 - 0.5))
+
+        bg = vase_bg()
+        sitter = hoplite(1).scale(1.05).move_to(P(-0.7, -1.6), aligned_edge=DOWN)
+        sitter[7].set_opacity(0)          # helmet crest off: he is combing his hair
+        sitter[8].set_opacity(0)
+        c = sitter[6].get_center()
+        hair = Polygon(c + P(-0.22, 0.18), c + P(0.12, 0.24), c + P(0.05, -0.05), c + P(-0.25, -0.95), c + P(-0.45, -0.85),
+                       fill_color=BLACK, fill_opacity=1, stroke_width=0)
+        comb = VGroup(rect(0, 0, 0.3, 0.07, CREAM), *[Line(P(0.03 + 0.045 * i, 0), P(0.03 + 0.045 * i, -0.1),
+                                                           stroke_color=CREAM, stroke_width=2) for i in range(6)])
+        comb.move_to(c + P(-0.45, 0.05))
+        rock = Polygon(P(1.0, -1.6), P(2.5, -1.6), P(2.4, -0.6), P(1.4, -0.4), fill_color=BLACK, fill_opacity=1, stroke_width=0)
+        scout = persian(-1).scale(0.55).move_to(P(1.5, -1.6), aligned_edge=DOWN)
+        seen = VGroup(txt("THEY WERE", 30, BLACK, font=SANS), txt("COMBING THEIR HAIR.", 34, BLACK)).arrange(DOWN, buff=0.08)
+        fit(seen).move_to(P(0, 3.1))
+        with self.voiceover("A Persian scout rode up to spy on them. What he saw made no sense. The Spartans were "
+                            "calmly exercising, and combing their long hair.") as vo:
+            self.clear(0.3)
+            self.add(bg)
+            self.play(FadeIn(bg), FadeIn(sitter), FadeIn(hair), FadeIn(scout), FadeIn(rock), run_time=0.6)
+            self.play(scout.animate.shift(UP * 0.35), run_time=max(0.3, vo.duration * 0.25))
+            self.wait(max(0.1, vo.duration * 0.25 - 0.3))
+            self.add(comb)
+            for _ in range(2):
+                self.play(comb.animate.shift(DOWN * 0.7), run_time=max(0.25, vo.duration * 0.1), rate_func=there_and_back)
+            self.play(FadeIn(seen), run_time=max(0.4, vo.duration * 0.25))
+        custom = VGroup(txt("A SPARTAN CUSTOM:", 26, BLACK, font=SANS), txt("PREPARE TO DIE WELL", 34, RED)).arrange(DOWN, buff=0.08)
+        fit(custom).move_to(P(0, 3.1))
+        days = ValueTracker(0)
+        counter = live_text(lambda: f"DAY {int(days.get_value()) + 1}", size=40, color=BLACK, font=SERIF).move_to(P(0.9, 0.9))
+        with self.voiceover("It was their custom: before facing death, they groomed themselves. Xerxes waited four days "
+                            "for them to run. They never did.") as vo:
+            self.play(FadeOut(seen), FadeIn(custom), run_time=0.5)
+            self.wait(max(0.1, vo.duration * 0.35 - 0.5))
+            self.play(FadeIn(counter), run_time=0.3)
+            self.play(days.animate.set_value(3.99), run_time=max(0.5, vo.duration * 0.45), rate_func=linear)
+            self.play(Indicate(sitter, color=RED, scale_factor=1.03), run_time=max(0.3, vo.duration * 0.2 - 0.3))
 
         self.tense_on()
         scroll = VGroup(RoundedRectangle(width=3.6, height=1.3, corner_radius=0.1, fill_color=CREAM, fill_opacity=1, stroke_width=0),
@@ -433,6 +498,32 @@ class Spartans300(VoiceoverScene):
             self.sfx("clash", gain=-5)
             self.play(immortals.animate.shift(RIGHT * 1.6).set_opacity(0.2), FadeIn(back, scale=1.3),
                       run_time=max(0.4, vo.duration * 0.5))
+        trick = VGroup(txt("FAKE RETREAT", 40, CREAM), txt("THEN TURN AND STRIKE", 24, CREAM, font=SANS)).arrange(DOWN, buff=0.08)
+        trick.move_to(P(0, 3.2))
+        with self.voiceover("They even faked retreats. When the Persians chased them, they turned around... and cut "
+                            "them down.") as vo:
+            self.play(FadeOut(immortals), FadeOut(back), FadeOut(tag), FadeIn(trick), run_time=0.4)
+            chasers = persian_horde(2, 6, 0.4, -0.35, 0.3, 0.22, 0.26)
+            self.add(chasers)
+            self.play(greeks.animate.shift(LEFT * 0.6), chasers.animate.shift(LEFT * 1.0), run_time=max(0.4, vo.duration * 0.4))
+            self.sfx("clash", gain=-4)
+            self.play(greeks.animate.shift(RIGHT * 0.9), chasers.animate.shift(RIGHT * 0.7).set_opacity(0),
+                      run_time=max(0.4, vo.duration * 0.4))
+        king = xerxes().scale(0.85).move_to(P(0, -1.6), aligned_edge=DOWN)
+        times = txt("3 TIMES", 56, RED).move_to(P(0, 3.05))
+        with self.voiceover("Watching from his throne, Xerxes is said to have leapt to his feet three times, in fear "
+                            "for his army.") as vo:
+            self.clear(0.3)
+            bg = vase_bg()
+            self.add(bg)
+            self.play(FadeIn(bg), FadeIn(king), run_time=0.4)
+            seated = king[2]
+            step = max(0.15, (vo.duration - 0.8) / 7)
+            for i in range(3):
+                self.play(seated.animate.shift(UP * 0.4), run_time=step)
+                if i == 0:
+                    self.play(FadeIn(times, scale=1.3), run_time=0.2)
+                self.play(seated.animate.shift(DOWN * 0.4), run_time=step)
         self.tense_off()
 
     # 5 betrayal --------------------------------------------------------------
@@ -507,14 +598,27 @@ class Spartans300(VoiceoverScene):
                 if i == 0:
                     anims += [h.spear.animate.set_opacity(0.2) for h in ring]
                 self.play(*anims, Wiggle(ring, scale_value=1.02, rotation_angle=0.02), run_time=part)
+        king_body = ring[2]
+        body_txt = VGroup(txt("LEONIDAS FELL.", 40, CREAM), txt("4 TIMES", 54, RED),
+                          txt("THEY FOUGHT TO BRING HIM BACK", 22, CREAM, font=SANS)).arrange(DOWN, buff=0.2)
+        fit(body_txt).move_to(P(0, 2.35))
+        with self.voiceover("When Leonidas fell, his men charged four times to drag his body back from the enemy.",
+                            rate="+8%") as vo:
+            self.play(FadeOut(stages[-1]), king_body.animate.rotate(PI / 2).shift(DOWN * 0.35), FadeIn(body_txt[0]),
+                      run_time=max(0.4, vo.duration * 0.35))
+            self.play(FadeIn(body_txt[1:]), run_time=0.4)
+            for _ in range(2):
+                self.sfx("clash", gain=-8)
+                self.play(Wiggle(VGroup(ring[1], ring[3]), scale_value=1.06, rotation_angle=0.05),
+                          run_time=max(0.3, (vo.duration * 0.65 - 0.4) / 2))
         self.tense_off()
 
         self.mutes.append((round(self.now, 1), round(self.now + 5.5, 1)))
         fallen = txt("THEY FELL.", 54, CREAM).move_to(P(0, 1.0))
-        with self.voiceover("Leonidas, and almost all of his three hundred, fell.", rate="-6%",
-                            sub="Leonidas, and almost all of his 300, fell.") as vo:
+        with self.voiceover("In the end, almost all of the three hundred fell.", rate="-6%",
+                            sub="In the end, almost all of the 300 fell.") as vo:
             self.play(*[h.animate.rotate(-PI / 2 * (1 if h.get_center()[0] < 0 else -1)).shift(DOWN * 0.3).set_opacity(0.6)
-                        for h in ring], FadeOut(stages[-1]), run_time=vo.duration * 0.6)
+                        for h in ring if h is not king_body], FadeOut(body_txt), run_time=vo.duration * 0.6)
             self.play(FadeIn(fallen), run_time=max(0.4, vo.duration * 0.4))
         self.wait(0.6)
 
@@ -545,14 +649,14 @@ class Spartans300(VoiceoverScene):
         for e in epitaph:
             fit(e, 4.0)
         epitaph.move_to(P(0, 1.0))
-        with self.voiceover("Today, a stone at Thermopylae carries their epitaph.") as vo:
-            self.clear(0.5)
-            dark = backdrop(BLACK)
-            self.add(dark)
-            self.play(FadeIn(dark), FadeIn(stone, shift=UP * 0.2), run_time=max(0.6, vo.duration))
+        self.clear(0.5)
+        dark = backdrop(BLACK)
+        self.add(dark)
+        self.play(FadeIn(dark), FadeIn(stone, shift=UP * 0.2), run_time=0.8)
         self.mutes.append((round(self.now, 1), round(self.now + 0.8, 1)))
-        with self.voiceover("Go tell the Spartans, stranger passing by... that here, obedient to their laws, we lie.",
-                            rate="-8%") as vo:
+        with self.voiceover("Their epitaph reads: Go tell the Spartans, stranger passing by... that here, obedient "
+                            "to their laws, we lie.", rate="-4%") as vo:
+            self.wait(1.2)
             self.play(stone.animate.set_opacity(0.15), run_time=0.6)
             for e in epitaph:
                 self.play(FadeIn(e, shift=UP * 0.1), run_time=0.4)

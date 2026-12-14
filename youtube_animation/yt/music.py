@@ -322,10 +322,11 @@ def koto(seconds: float, out: Path, bpm: int = 66, drums=(None, None), seed: int
     return _write(mix * gain, out)
 
 
-def epic(seconds: float, out: Path, bpm: int = 84, tense=(), mute=(), seed: int = 6,
+def epic(seconds: float, out: Path, bpm: int = 84, tense=(), mute=(), seed: int = 6, fade_in: float = 1.0,
          progression=(("D", "F", "A"), ("A#", "D", "F"), ("F", "A", "C"), ("C", "E", "G"))) -> Path:
     """Epic battle score in D minor: dark pads and low swells always; inside the `tense`
-    windows a driving string ostinato, brass hits and war drums join (1 s fades)."""
+    windows a driving string ostinato, brass hits and war drums join (1 s fades).
+    fade_in: seconds of fade at the very start; use ~0.05 to hit hard from the first frame."""
     rng = np.random.default_rng(seed)
     n = int(seconds * SR)
     t = np.arange(n) / SR
@@ -363,9 +364,11 @@ def epic(seconds: float, out: Path, bpm: int = 84, tense=(), mute=(), seed: int 
     env = np.zeros(n)
     for a, b in tense:
         env = np.maximum(env, np.clip(np.minimum(t - a + 1.0, b - t + 1.0), 0, 1))
+    if tense and tense[0][0] <= 0.05:       # a tense opening starts at full force, no fade
+        env[:int(SR)] = 1.0
     mix = calm + war * env
     mix = _lowpass(mix, 0.45)
-    mix *= _env(n, 1.0, 3.5)
+    mix *= _env(n, fade_in, 3.5)
     gain = np.ones(n)
     for a, b in mute:
         gain *= np.clip(np.maximum(a - t, t - b) / 0.25, 0, 1)
